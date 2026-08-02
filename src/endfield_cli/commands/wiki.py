@@ -1,9 +1,55 @@
 """Wiki 百科命令."""
 
+import difflib
+
 import click
+import httpx
 
 from ..client import client
 from ..utils import console, print_table, print_key_value, handle_response
+
+
+def _fetch_all(path: str, key: str) -> list[dict]:
+    """分页拉取全部列表数据，用于名称提示."""
+    items: list[dict] = []
+    page = 1
+    while True:
+        try:
+            result = client.get(path, params={"page": page, "page_size": 100})
+        except httpx.HTTPStatusError:
+            break
+        data = handle_response(result)
+        if not data:
+            break
+        batch = data.get(key, data if isinstance(data, list) else [])
+        if not batch:
+            break
+        items.extend(batch)
+        total = data.get("total", 0) if isinstance(data, dict) else 0
+        if total and len(items) >= total:
+            break
+        if not isinstance(data, dict) or "total" not in data:
+            break  # 非分页响应，直接结束
+        page += 1
+    return items
+
+
+def _suggest_names(path: str, key: str, name: str, label: str) -> None:
+    """404 时拉取列表，提示相近或可选名称."""
+    items = _fetch_all(path, key)
+    if not items:
+        return
+    candidates = [str(i.get("name", "")) for i in items if i.get("name")]
+    if not candidates:
+        return
+    matches = difflib.get_close_matches(name, candidates, n=5, cutoff=0.35)
+    if matches:
+        console.print(f"[yellow]未找到{label}「{name}」，你是否想查:[/] [bold cyan]{'、'.join(matches)}[/]")
+    else:
+        shown = candidates[:30]
+        suffix = f" 等共 {len(candidates)} 个" if len(candidates) > len(shown) else ""
+        console.print(f"[yellow]未找到{label}「{name}」，可用名称:[/] {'、'.join(shown)}{suffix}")
+        console.print("[dim]   提示: 中文名称请核对准确汉字（同音字容易混淆）[/]")
 
 
 def _stars(rarity) -> str:
@@ -36,7 +82,13 @@ def wiki_group() -> None:
 def wiki_operator(name: str | None, rarity: int | None, class_: str | None, limit: int) -> None:
     """查询干员信息 (B站 Wiki)."""
     if name:
-        result = client.get(f"/api/bili-wiki/operators/{name}")
+        try:
+            result = client.get(f"/api/bili-wiki/operators/{name}")
+        except httpx.HTTPStatusError as e:
+            if e.response.status_code == 404:
+                _suggest_names("/api/bili-wiki/operators", "operators", name, "干员")
+                raise SystemExit(1)
+            raise
         data = handle_response(result)
         if data:
             print_key_value([
@@ -77,7 +129,13 @@ def wiki_operator(name: str | None, rarity: int | None, class_: str | None, limi
 def wiki_weapon(name: str | None, rarity: int | None, weapon_type: str | None, limit: int) -> None:
     """查询武器百科 (B站 Wiki)."""
     if name:
-        result = client.get(f"/api/bili-wiki/weapons/{name}")
+        try:
+            result = client.get(f"/api/bili-wiki/weapons/{name}")
+        except httpx.HTTPStatusError as e:
+            if e.response.status_code == 404:
+                _suggest_names("/api/bili-wiki/weapons", "weapons", name, "武器")
+                raise SystemExit(1)
+            raise
         data = handle_response(result)
         if data:
             print_key_value([
