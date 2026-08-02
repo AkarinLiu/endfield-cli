@@ -102,7 +102,7 @@ endfield auth framework --qr
 ```
 
 该命令自动完成以下步骤：
-1. 调用 `GET /login/endfield/qr` 获取二维码（自动弹出图片）
+1. 调用 `GET /login/endfield/qr` 获取二维码（**直接显示在终端**，同时保存 PNG 到临时目录并打印路径，AI 助手可读取该图片在对话中展示）
 2. 用户用**森空岛 App → 扫一扫**扫码并在手机上确认
 3. 轮询 `GET /login/endfield/qr/status` 至状态 `done` 后，调用 `POST /login/endfield/qr/confirm` 获取正式 token
 4. 自动调用 `POST /api/v1/bindings` 将 token 绑定到当前 API Key（幂等，重复绑定返回“绑定更新成功”）

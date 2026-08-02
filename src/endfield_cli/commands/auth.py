@@ -13,6 +13,7 @@ import httpx
 
 from ..client import client
 from ..config import config
+from ..qr import decode_qr_png, to_grid, render_qr
 from ..utils import console, print_key_value, success, error_exit, info
 
 # 网页授权（数据授权）参数
@@ -337,20 +338,32 @@ def _framework_via_qr() -> str:
     if not ft or not qr_uri:
         error_exit("二维码响应缺少必要字段")
 
-    # 保存并打开二维码图片
-    img_path = Path(tempfile.gettempdir()) / f"endfield_qr_{int(time.time())}.png"
+    # 保存二维码图片（供 AI 助手在对话中展示、或本地查看）
+    img_path = Path(tempfile.gettempdir()) / "endfield_qr.png"
     try:
         b64 = qr_uri.split(",", 1)[1]
         img_path.write_bytes(base64.b64decode(b64))
     except Exception as e:
         error_exit(f"二维码图片解析失败: {e}")
 
-    console.print(f"  2. 二维码已保存: {img_path}")
-    console.print("     [dim]请打开 森空岛 App → 扫一扫 完成登录[/]")
+    console.print("  2. 二维码如下，请打开 森空岛 App → 扫一扫 完成登录")
+    # 优先在终端中渲染二维码；失败时回退为打开图片查看
     try:
-        os.startfile(str(img_path))  # Windows
-    except AttributeError:
+        module_grid = to_grid(decode_qr_png(img_path.read_bytes()))
+    except Exception as e:
+        console.print(f"[yellow]⚠[/] 终端渲染二维码失败: {e}")
+        console.print("     已自动打开二维码图片，请用 森空岛 App 扫码")
         webbrowser.open(img_path.as_uri())
+    else:
+        try:
+            for line in render_qr(module_grid):
+                console.print("     " + line)
+        except UnicodeEncodeError:
+            # 终端不支持 Unicode 半块字符（如 GBK 代码页）时的 ASCII 兜底
+            for line in render_qr(module_grid, ascii_fallback=True):
+                console.print("     " + line)
+    console.print(f"     [dim]二维码图片已保存: {img_path}[/]")
+    console.print("     [dim]如需在对话中展示，可把该图片发送给 AI 助手[/]")
 
     # 轮询扫码状态
     remaining = max((expire_ms - int(time.time() * 1000)) / 1000, 30)
