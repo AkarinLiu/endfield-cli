@@ -1,0 +1,264 @@
+---
+name: endfield
+description: "终末地协议终端 CLI 和 API 技能。用于查询终末地游戏数据、Wiki 百科、蓝图库社区、抽卡统计、公告和订阅管理。当用户需要查询终末地/Arknights: Endfield 相关内容时使用此 skill。"
+---
+
+# 终末地协议终端 (Endfield API) Skill
+
+## 概述
+
+Endfield API 是终末地协议终端的开放接口平台，为开发者和第三方客户端提供完整的终末地游戏数据服务。该 skill 为 pi coding agent 提供使用 `endfield` CLI 工具的能力。
+
+核心功能：
+- **游戏数据查询**: 角色详情、武器装备、搜索（需 Framework Token）
+- **Wiki 百科**: 干员、武器、物品、活动（B站 Wiki，公开可查）
+- **蓝图库社区**: 搜索、详情、点赞、收藏、评论、发布
+- **抽卡统计**: 记录同步/监控、详细记录查看/导出、深度分析（出货间隔/水位/欧非评级）、全服统计、模拟抽卡
+- **公告系统**: 获取公告列表和详情
+- **订阅管理**: 查看计划、配额状态、平台签到
+
+## 前置条件
+
+使用 [uv](https://docs.astral.sh/uv/) 安装 CLI 工具（可编辑安装，代码修改即时生效）：
+
+```bash
+cd <项目目录>
+uv tool install -e .
+```
+
+安装后 `endfield` 命令可直接使用，无需进入项目目录。更新到最新代码：
+
+```bash
+cd <项目目录>
+uv tool install -e . --force   # 重新同步依赖并刷新入口
+endfield --version             # 应显示当前版本
+```
+
+## 认证配置
+
+Endfield API 采用双层凭证设计：
+
+1. **接口认证** (三选一):
+   - `X-Anonymous-Token`: 匿名访问
+   - `Authorization: Bearer <JWT>`: Web 平台登录用户
+   - `X-API-Key`: 第三方开发者/机器人（格式 `sk_xxx`）
+
+2. **游戏数据凭证** (可选):
+   - `X-Framework-Token`: 通过森空岛登录获取，查询个人游戏数据（角色/武器搜索、抽卡记录）时使用
+
+### 配置认证
+
+```bash
+# 查看当前认证状态
+endfield auth status
+
+# 设置 JWT 登录
+endfield auth login
+
+# 设置 API Key
+endfield auth apikey
+
+# 设置匿名访问
+endfield auth anonymous
+
+# 设置游戏数据凭证 (Framework Token)
+endfield auth framework --qr   # 推荐：森空岛 App 扫码登录（自动绑定账号）
+endfield auth framework       # 直接输入已有 Token
+
+# 切换认证模式
+endfield auth switch jwt|apikey|anonymous
+```
+
+### 环境变量
+
+- `ENDFIELD_BASE_URL`: API 基础地址 (默认: `https://end-api.shallow.ink`)
+
+### Framework Token 获取流程（扫码登录）
+
+```bash
+endfield auth framework --qr
+```
+
+该命令自动完成以下步骤：
+1. 调用 `GET /login/endfield/qr` 获取二维码（自动弹出图片）
+2. 用户用**森空岛 App → 扫一扫**扫码并在手机上确认
+3. 轮询 `GET /login/endfield/qr/status` 至状态 `done` 后，调用 `POST /login/endfield/qr/confirm` 获取正式 token
+4. 自动调用 `POST /api/v1/bindings` 将 token 绑定到当前 API Key（幂等，重复绑定返回“绑定更新成功”）
+5. 保存到系统 keyring
+
+> 注意：confirm 必须在扫码状态为 `done` 时调用（`authed` 时调用会返回 404）；
+> 已配置 API Key 时自动绑定，抽卡同步（`gacha sync`）才能使用。
+
+## CLI 命令参考
+
+### Wiki 百科 (`endfield wiki`) — 公开可查，无需特殊凭证
+
+```bash
+# 查询干员列表 / 筛选 / 详情
+endfield wiki operator                      # 全部干员
+endfield wiki operator --rarity 6 --limit 10
+endfield wiki operator "伊冯"               # 干员详情（名称）
+
+# 查询武器百科
+endfield wiki weapon --type "长柄武器" --limit 10
+endfield wiki weapon "O.B.J.尖峰"           # 武器详情
+
+# 查询物品
+endfield wiki item --category "材料" --limit 10
+endfield wiki item "协议化武器原型"         # 物品详情（全文搜索）
+
+# 查询活动
+endfield wiki event --ongoing               # 仅进行中活动
+```
+
+### 游戏数据查询 (`endfield game`) — 需 Framework Token 游戏凭证
+
+```bash
+# 搜索干员 / 武器列表
+endfield game character "伊冯"
+endfield game weapon "O.B.J."
+
+# 搜索游戏内容
+endfield game search "关键词" --type chars|weapons|tactical-items|equipments|all
+```
+
+> 未配置 Framework Token 时这些命令会提示权限不足，使用 `endfield auth framework` 配置。
+
+### 蓝图库 (`endfield blueprint`)
+
+```bash
+# 搜索蓝图
+endfield blueprint search "基建" --sort popular --limit 10
+
+# 获取蓝图详情
+endfield blueprint get <blueprint_id>
+
+# 点赞（接口为切换操作，再次调用取消）
+endfield blueprint like <blueprint_id>
+endfield blueprint unlike <blueprint_id>
+
+# 收藏（到默认收藏夹）/ 取消收藏（需指定收藏夹 ID）
+endfield blueprint favorite <blueprint_id>
+endfield blueprint unfavorite <blueprint_id> --collection-id <collection_id>
+
+# 评论蓝图（需人机验证 Token）
+endfield blueprint comment <blueprint_id> --content "内容" --cap-token <token>
+
+# 发布蓝图（蓝图码必填）
+endfield blueprint publish --title "标题" --description "描述" --code <蓝图码>
+```
+
+### 抽卡统计 (`endfield gacha`)
+
+> 前置条件：已通过 `endfield auth framework --qr` 扫码登录并自动绑定（`POST /api/v1/bindings`），否则 `sync/stats` 会报“未找到可用绑定”。
+
+```bash
+# 同步抽卡记录（需 Framework Token，后台异步执行）
+endfield gacha sync
+endfield gacha sync --status           # 查看同步任务进度
+endfield gacha sync --watch            # 触发并轮询等待完成（--timeout 默认 600s）
+
+# 查看个人抽卡统计（含总览 + 各卡池明细表 + 水位/最近6星出货）
+endfield gacha stats
+endfield gacha stats --pool limited    # --pool: limited/standard/weapon/beginner/joint
+
+# 查看详细抽卡记录（时间/角色/稀有度/卡池/新获得/免费）
+endfield gacha records                       # 最近 20 条（分页）
+endfield gacha records --page 2 --limit 50   # 分页浏览
+endfield gacha records --pool weapon         # 按卡池过滤（API 不支持服务端过滤，自动全量拉取）
+endfield gacha records --rarity 6 --all      # 只看 6 星（全量 + 稀有度分布统计）
+endfield gacha records --format csv -o out.csv   # 导出 CSV（或 json），默认时间升序
+endfield gacha records --format json         # 导出 JSON 到 stdout
+
+# 深度分析（全量拉取）：出货间隔、6星/5星历史、卡池水位、欧非评级
+endfield gacha analysis
+endfield gacha analysis --rarity 5      # 分析 5 星及以上出货
+endfield gacha analysis --show-5star    # 同时展示 5 星及以上历史
+endfield gacha analysis --pool limited  # 只看限定角色池
+
+# 查看全服抽卡统计（公开接口）
+endfield gacha global
+
+# 查看可模拟卡池
+endfield gacha pool --active
+endfield gacha simulate --list-pools
+
+# 模拟抽卡（--pool 为池类型: limited/standard/weapon）
+endfield gacha simulate --pool limited --count 10
+```
+
+> `gacha stats` 的 API 响应字段：`data.stats.total_count`（总计抽数）、`data.stats.star6_count/star5_count/star4_count`、`data.pool_stats`（各卡池 star6/star5/total）、`data.user_info.nickname`。
+>
+> `gacha records` 的数据字段：`char_name`（角色名）、`rarity`（1-6）、`gacha_ts`（毫秒时间戳）、`pool_id/pool_name`（卡池）、`is_new`（新获得）、`is_free`（免费抽）、`seq_id`（序号）。注意：records 接口的 `pool_type` 参数当前不生效，`--pool` 过滤在本地完成（按 pool_id 前缀分类：`special_*`=限定、`weaponbox_*/weponbox_*`=武器、`standard`=常驻、`beginner`=新手）。
+
+### 公告 (`endfield announcement`)
+
+```bash
+# 公告列表（默认终末地 game_id=3）
+endfield announcement list --limit 10
+endfield announcement list --cate-id 12 --view-kind 3
+
+# 公告详情（列表中的 ID 或 item_id 均可，hex ID 自动解析）
+endfield announcement get 6060601
+endfield announcement get 6a6c101a1175f3d43fb0fd5e
+```
+
+### 订阅管理 (`endfield subscription`)
+
+```bash
+# 查看订阅计划（公开接口）
+endfield subscription plans
+
+# 查看当前订阅与配额状态（需有效 API Key / JWT）
+endfield subscription status
+
+# 查看签到状态（签到需在 Web 控制台完成人机验证）
+endfield subscription signin
+```
+
+## API 信息
+
+- **Base URL**: `https://end-api.shallow.ink`
+- **响应格式**: `{"code": 0, "message": "成功", "data": {...}}`
+- **错误格式**: `{"code": 400, "message": "请求参数错误"}`
+- **文档**: https://end-docs.shallow.ink
+- **OpenAPI 规范**: https://end-docs.shallow.ink/openapi.json
+
+### 订阅计划
+
+| 计划 | 价格 | 速率限制 | 日配额 | 月配额 |
+|------|------|----------|--------|--------|
+| Free | 免费 | 300次/分钟 | 10,000 | 30,000 |
+| Pro | ¥9/月 | 600次/分钟 | 50,000 | 1,000,000 |
+| Plus | ¥15/月 | 无限制 | 无限制 | 无限制 |
+
+量包: 300,000次请求 ¥5 (Pro 级权限)
+
+## 在代码中使用
+
+```python
+from endfield_cli.client import client
+from endfield_cli.config import config
+
+# 配置认证
+config.anonymous_token = "your-token"
+# 或
+config.api_key = "your-api-key"
+config.auth_mode = "apikey"
+
+# 发起请求（端点与 openapi.json 一致）
+result = client.get("/api/bili-wiki/operators", params={"limit": 10})
+if result["code"] == 0:
+    for op in result["data"]["operators"]:
+        print(op["name"])
+```
+
+## 注意事项
+
+1. 查询个人游戏数据（角色/武器搜索、抽卡记录）需要额外携带 `X-Framework-Token` 游戏凭证（Free 计划不可用）
+2. Wiki 百科数据来自 B站 Wiki（`/api/bili-wiki/*`），干员稀有度为字符串（如 `"6星"`、`"金色"`）
+3. 蓝图点赞/取消点赞为同一切换接口；取消收藏必须指定 `collection_id`
+4. 评论蓝图和平台签到需要人机验证（PoW + CAPTCHA），验证码 Token 需通过 Web 控制台获取
+5. 凭证安全存储: JWT Token、API Key、Framework Token 使用系统 keyring 存储
+6. 模拟抽卡结果为通用显示（星级 + UP/限定标记），角色名称可参考 `endfield gacha simulate --list-pools`
+7. 错误提示会显示 API 真实消息并给出指引：HTTP 400 提示缺少 framework_token 时运行 `endfield auth framework --qr`；Framework Token 过期（401）时重新扫码即可

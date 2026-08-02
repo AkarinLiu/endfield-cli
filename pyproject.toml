@@ -1,0 +1,22 @@
+[project]
+name = "endfield-cli"
+version = "0.2.2"
+description = "终末地协议终端 CLI — Endfield API 命令行工具集"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "click>=8.0",
+    "httpx>=0.25",
+    "rich>=13.0",
+    "keyring>=24.0",
+]
+
+[project.scripts]
+endfield = "endfield_cli.main:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/endfield_cli"]
