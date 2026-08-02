@@ -231,17 +231,30 @@ def _framework_via_authorize() -> str:
         if status and status != last_status:
             console.print(f"  [dim]状态: {status}[/]")
             last_status = status
-        if status == "approved":
+        # approved/used 均为授权成功状态：used 表示请求已被消费，token 随响应返回
+        if status in ("approved", "used"):
             token = (
                 sdata.get("framework_token")
                 or sdata.get("token")
                 or sdata.get("access_token")
             )
+            if not token:
+                # 回退：部分状态下 status 接口可能不再携带 token，改从请求详情获取
+                try:
+                    detail = client.get(f"/api/v1/authorization/requests/{request_id}")
+                    ddata = detail.get("data") or {}
+                    token = (
+                        ddata.get("framework_token")
+                        or ddata.get("token")
+                        or ddata.get("access_token")
+                    )
+                except Exception:
+                    pass
             if token:
                 console.print("  [green]✓[/] 授权成功")
                 return token
-            console.print("[yellow]⚠[/] 授权已通过，但响应缺少 framework_token")
-            error_exit("授权成功但未获取到凭证，请重试")
+            console.print(f"[yellow]⚠[/] 授权已通过 (状态: {status})，但未能获取到 framework_token")
+            error_exit("授权请求已被使用但凭证获取失败，请重新执行 endfield auth framework --authorize")
         elif status in ("rejected", "expired", "failed", "cancelled"):
             console.print(f"[yellow]⚠[/] 授权未完成 (状态: {status})")
             error_exit("授权已拒绝或过期，请重试 endfield auth framework --authorize")
