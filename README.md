@@ -13,8 +13,16 @@
 
 ## 安装
 
+### pip
+
 ```bash
 pip install -e .
+```
+
+### uv
+ 
+```bash
+uv tool install -e .
 ```
 
 ## 快速开始
