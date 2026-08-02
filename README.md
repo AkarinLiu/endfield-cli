@@ -15,14 +15,14 @@
 
 ### pip
 
-```bash
-pip install -e .
-```
-
-### uv
+### uv （推荐）
  
 ```bash
 uv tool install -e .
+```
+
+```bash
+pip install -e .
 ```
 
 ## 快速开始
