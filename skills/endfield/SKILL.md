@@ -178,7 +178,9 @@ endfield blueprint publish --title "标题" --description "描述" --code <蓝�
 
 ### 抽卡统计 (`endfield gacha`)
 
-> 前置条件：已通过 `endfield auth framework --qr` 扫码登录并自动绑定（`POST /api/v1/bindings`），否则 `sync/stats` 会报“未找到可用绑定”。
+> 前置条件：gacha 相关命令会自动获取游戏凭证（协议终端网页授权优先，
+> 森空岛扫码兜底），无需手动配置；自动绑定（`POST /api/v1/bindings`）
+> 后 `sync/stats` 才能正常使用。
 
 ```bash
 # 同步抽卡记录（需 Framework Token，后台异步执行）
@@ -289,4 +291,4 @@ if result["code"] == 0:
 4. 评论蓝图和平台签到需要人机验证（PoW + CAPTCHA），验证码 Token 需通过 Web 控制台获取
 5. 凭证安全存储: JWT Token、API Key、Framework Token 使用系统 keyring 存储
 6. 模拟抽卡结果为通用显示（星级 + UP/限定标记），角色名称可参考 `endfield gacha simulate --list-pools`
-7. 错误提示会显示 API 真实消息并给出指引：HTTP 400 提示缺少 framework_token 时运行 `endfield auth framework --qr`；Framework Token 过期（401）时重新扫码即可
+7. 错误提示会显示 API 真实消息并给出指引：HTTP 400 提示缺少 framework_token 时运行 `endfield auth framework --authorize`；Framework Token 过期（401）时 `gacha`/`game` 命令会自动重新获取（网页授权优先，森空岛扫码兜底），也可手动执行 `endfield auth framework --authorize` 或 `endfield auth framework --qr`

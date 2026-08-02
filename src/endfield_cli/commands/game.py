@@ -8,14 +8,19 @@ from ..utils import console, print_table, handle_response
 
 
 def _safe_request(method: str, path: str, **kwargs):
-    """请求真实 API；对权限/参数错误给出友好提示."""
+    """请求真实 API；凭证缺失/过期时自动通过网页授权获取，对权限/参数错误给出友好提示."""
+    from .auth import ensure_framework_token
+
+    ensure_framework_token()
     try:
         return client.request(method, path, **kwargs)
     except httpx.HTTPStatusError as e:
         status = e.response.status_code
         if status == 403:
             console.print("[yellow]⚠[/] 该接口需要 [bold]Framework Token[/] 游戏数据凭证 (Free 计划不可用)")
-            console.print("[dim]   使用: endfield auth framework 配置游戏凭证后再试[/]")
+            console.print("[dim]   凭证缺失/过期时本命令会自动通过网页授权获取；若仍失败：[/]")
+            console.print("[dim]     1. 网页授权: endfield auth framework --authorize[/]")
+            console.print("[dim]     2. 森空岛扫码兜底: endfield auth framework --qr[/]")
         elif status == 400:
             console.print("[yellow]⚠[/] 请求参数不完整或无效 (HTTP 400)")
         else:
@@ -25,7 +30,7 @@ def _safe_request(method: str, path: str, **kwargs):
 
 @click.group(name="game")
 def game_group() -> None:
-    """查询终末地游戏数据 (需 Framework Token 游戏凭证)."""
+    """查询终末地游戏数据 (自动获取游戏凭证)."""
     pass
 
 
@@ -103,7 +108,7 @@ def game_weapon(name: str | None, rarity: int | None, limit: int) -> None:
               help="搜索类型")
 @click.option("--limit", "-l", default=10, help="返回数量")
 def game_search(keyword: str, search_type: str, limit: int) -> None:
-    """搜索游戏内容 (森空岛 API，需 Framework Token)."""
+    """搜索游戏内容 (森空岛 API，自动获取游戏凭证)."""
     mapping = {
         "chars": "/api/endfield/search/chars",
         "weapons": "/api/endfield/search/weapons",

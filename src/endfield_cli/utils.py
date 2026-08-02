@@ -30,7 +30,8 @@ def safe_request(method: str, path: str, **kwargs: Any) -> dict[str, Any]:
             console.print(f"[yellow]⚠[/] 当前认证凭证无法访问该接口 (HTTP 401){detail}")
             console.print("[dim]   请确认凭证有效: endfield auth status 查看状态[/]")
             if "framework" in api_message.lower():
-                console.print("[dim]   若 Framework Token 已过期，请重新登录: endfield auth framework --qr[/]")
+                console.print("[dim]   Framework Token 过期时可自动重新获取: endfield auth framework --authorize[/]")
+                console.print("[dim]   或森空岛扫码兜底: endfield auth framework --qr[/]")
         elif status == 403:
             console.print(f"[yellow]⚠[/] 该接口需要更高级别权限 (HTTP 403){detail}")
             console.print("[dim]   游戏数据接口需 Framework Token: endfield auth framework[/]")

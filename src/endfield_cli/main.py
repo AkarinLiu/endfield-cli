@@ -55,7 +55,7 @@ from .utils import console
 
 
 @click.group()
-@click.version_option(version="0.2.6", prog_name="endfield")
+@click.version_option(version="0.2.7", prog_name="endfield")
 @click.option("--base-url", envvar="ENDFIELD_BASE_URL", help="API 基础地址")
 def main(base_url: str | None) -> None:
     """终末地协议终端 CLI — Endfield API 命令行工具集.

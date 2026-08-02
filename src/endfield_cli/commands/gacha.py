@@ -21,7 +21,6 @@ from typing import Any
 import click
 
 from ..client import client
-from ..config import config
 from ..utils import (
     console,
     error_exit,
@@ -61,11 +60,10 @@ RECORDS_PAGE_SIZE = 500
 
 
 def _require_framework() -> None:
-    """检查 Framework Token，缺失时给出指引并退出."""
-    if not config.framework_token:
-        console.print("[yellow]⚠[/] 该功能需要 Framework Token (游戏凭证)，当前未配置")
-        console.print("[dim]   请通过 森空岛 获取 Framework Token 后配置: endfield auth framework[/]")
-        raise SystemExit(1)
+    """确保存在有效的 Framework Token；缺失/过期时自动通过协议终端授权获取."""
+    from .auth import ensure_framework_token
+
+    ensure_framework_token()
 
 
 def _fmt_ts(ts: Any, with_seconds: bool = False) -> str:
@@ -363,7 +361,7 @@ def gacha_group() -> None:
 @click.option("--watch", is_flag=True, help="触发同步并轮询等待完成")
 @click.option("--timeout", type=click.IntRange(1), default=600, help="--watch 最长等待秒数（默认 600）")
 def gacha_sync(uid: str | None, show_status: bool, watch: bool, timeout: int) -> None:
-    """同步个人抽卡记录 (需 Framework Token)."""
+    """同步个人抽卡记录 (自动获取游戏凭证)."""
     _require_framework()
     if show_status:
         _print_sync_status(_sync_status())
@@ -388,7 +386,7 @@ def gacha_sync(uid: str | None, show_status: bool, watch: bool, timeout: int) ->
 @click.option("--uid", "-u", help="游戏 UID")
 @click.option("--pool", "-p", help="卡池过滤（类型: limited/standard/weapon/beginner/joint）")
 def gacha_stats(uid: str | None, pool: str | None) -> None:
-    """查看个人抽卡统计与水位 (需 Framework Token)."""
+    """查看个人抽卡统计与水位 (自动获取游戏凭证)."""
     _require_framework()
     params = {}
     if uid:
@@ -488,7 +486,7 @@ def gacha_records(
     fmt: str,
     output: str | None,
 ) -> None:
-    """查看详细抽卡记录：时间、角色、稀有度、卡池、新获得/免费 (需 Framework Token)."""
+    """查看详细抽卡记录：时间、角色、稀有度、卡池、新获得/免费 (自动获取游戏凭证)."""
     _require_framework()
     if output and fmt == "table":
         error_exit("--output 需与 --format json/csv 配合使用")
@@ -531,7 +529,7 @@ def gacha_records(
 @click.option("--rarity", "-r", type=click.Choice(["6", "5"]), default="6", help="出货分析目标稀有度（默认 6）")
 @click.option("--show-5star", is_flag=True, help="同时展示 5 星及以上出货历史")
 def gacha_analysis(pool_filter: str | None, rarity: str, show_5star: bool) -> None:
-    """深度分析抽卡记录：出货间隔、卡池水位、欧非评级 (需 Framework Token)."""
+    """深度分析抽卡记录：出货间隔、卡池水位、欧非评级 (自动获取游戏凭证)."""
     _require_framework()
     console.print("[dim]正在拉取全部抽卡记录...[/]")
     records = _fetch_all_records(pool_filter)

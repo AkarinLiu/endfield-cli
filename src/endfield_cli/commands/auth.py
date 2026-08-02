@@ -106,7 +106,11 @@ def auth_framework(token: str | None, qr_mode: bool, authorize_mode: bool, force
     if authorize_mode or qr_mode:
         if not force and _confirm_redundant_login():
             return
-        token = _framework_via_authorize() if authorize_mode else _framework_via_qr()
+        if authorize_mode:
+            # 网页授权优先，凭证不可用时自动改用森空岛扫码兜底
+            token = _obtain_valid_token()
+        else:
+            token = _framework_via_qr()
     if not token:
         token = click.prompt("Framework Token (森空岛)", hide_input=True)
     config.framework_token = token
@@ -116,15 +120,20 @@ def auth_framework(token: str | None, qr_mode: bool, authorize_mode: bool, force
     console.print(f"  [dim]Token:[/] {token[:12]}...{token[-6:] if len(token) > 18 else ''}")
 
 
-def _framework_token_state() -> str:
-    """校验已保存的 Framework Token 状态.
+def _framework_token_state(token: str | None = None) -> str:
+    """校验 Framework Token 状态.
 
     返回: "valid"（有效） / "invalid"（已过期或失效） / "unknown"（无法判断）.
+    不传 token 时检查 config 中保存的凭证。
     """
-    if not config.framework_token:
+    ft = token if token is not None else config.framework_token
+    if not ft:
         return "invalid"
     try:
-        resp = client.request("GET", "/api/endfield/user", timeout=5.0)
+        resp = client.request(
+            "GET", "/api/endfield/user", timeout=5.0,
+            extra_headers={"X-Framework-Token": ft},
+        )
         if resp.get("code") == 0:
             return "valid"
     except httpx.HTTPStatusError as e:
@@ -175,6 +184,56 @@ def _authorize_deadline(expires_at: str | None) -> float:
         except (ValueError, TypeError):
             pass
     return 300
+
+
+def _obtain_valid_token() -> str:
+    """获取可用的 Framework Token：协议终端网页授权优先，森空岛扫码兜底.
+
+    网页授权复用网页版控制台的现有凭证；若该凭证已失效（森空岛游戏会话
+    过期），自动改用森空岛扫码登录兜底，确保返回可用凭证。
+    """
+    try:
+        token = _framework_via_authorize()
+    except SystemExit:
+        console.print("[yellow]⚠[/] 网页授权未完成，可用森空岛扫码兜底: endfield auth framework --qr")
+        raise
+    if _framework_token_state(token) != "valid":
+        console.print("[yellow]⚠[/] 网页授权返回的凭证不可用（森空岛游戏会话可能已过期）")
+        console.print("[yellow]⚠[/] 正在改用 森空岛扫码登录 兜底获取凭证...")
+        token = _framework_via_qr()
+    return token
+
+
+def ensure_framework_token() -> None:
+    """确保存在有效的 Framework Token，缺失/过期时自动获取（供 gacha/game 等命令调用）.
+
+    优先使用协议终端网页授权（复用网页版凭证，与网页版互不冲突）；
+    授权凭证不可用时自动改用森空岛扫码兜底；未配置 API Key/JWT 时给出指引。
+    游戏数据本身仍由协议终端从森空岛拉取，数据源不变。
+    """
+    if not config.framework_token:
+        console.print("[yellow]⚠[/] Framework Token 未配置")
+        _acquire_framework_token()
+        return
+    state = _framework_token_state()
+    if state in ("valid", "unknown"):
+        return
+    console.print("[yellow]⚠[/] Framework Token 已过期或失效，正在重新获取...")
+    _acquire_framework_token()
+
+
+def _acquire_framework_token() -> None:
+    """尝试获取可用的 Framework Token；不可用时给出森空岛扫码兜底指引."""
+    if config.api_key or config.access_token:
+        console.print("    [dim]将通过协议终端网页授权获取（复用网页版凭证，无需森空岛扫码）[/]")
+        token = _obtain_valid_token()
+        config.framework_token = token
+        success("已获取 Framework Token")
+        return
+    console.print("[yellow]⚠[/] 需要 API Key 或 JWT 登录后才能自动授权")
+    console.print("    [dim]方式一（推荐）: endfield auth apikey 后重试本命令，将自动使用网页授权[/]")
+    console.print("    [dim]方式二（森空岛兜底）: endfield auth framework --qr 扫码登录[/]")
+    raise SystemExit(1)
 
 
 def _framework_via_authorize() -> str:
