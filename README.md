@@ -13,13 +13,13 @@
 
 ## 安装
 
-### pip
-
 ### uv （推荐）
  
 ```bash
 uv tool install -e .
 ```
+
+### pip
 
 ```bash
 pip install -e .
