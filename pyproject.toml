@@ -12,7 +12,7 @@ dependencies = [
 ]
 
 [project.scripts]
-endfield = "endfield_cli.main:main"
+endfield-cli = "endfield_cli.main:main"
 
 [build-system]
 requires = ["hatchling"]

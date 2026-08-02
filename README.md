@@ -29,23 +29,23 @@ pip install -e .
 
 ```bash
 # 1. 配置认证（三选一）
-endfield auth anonymous          # 匿名访问
-endfield auth login              # JWT 登录
-endfield auth apikey             # API Key
+endfield-cli auth anonymous          # 匿名访问
+endfield-cli auth login              # JWT 登录
+endfield-cli auth apikey             # API Key
 
 # 2. 配置游戏数据凭证（获取抽卡记录等个人数据）
-endfield auth framework --authorize   # 协议终端网页授权（推荐，与网页版共用凭证）
+endfield-cli auth framework --authorize   # 协议终端网页授权（推荐，与网页版共用凭证）
 
 # 3. 开始使用
-endfield game character --rarity 6
-endfield wiki operator "干员名"
-endfield gacha simulate --count 10
+endfield-cli game character --rarity 6
+endfield-cli wiki operator "干员名"
+endfield-cli gacha simulate --count 10
 ```
 
 ## 命令结构
 
 ```
-endfield
+endfield-cli
 ├── auth             认证管理
 │   ├── status       查看状态
 │   ├── login        设置 JWT
@@ -97,7 +97,7 @@ endfield
 同一森空岛账号在平台上仅保留一份有效 Framework Token，网页版控制台与 CLI
 共用该账号时会互相顶掉对方的凭证。推荐直接用**网页授权**方式获取凭证：
 
-- `endfield auth framework --authorize`：通过协议终端 API 的数据授权流程获取
+- `endfield-cli auth framework --authorize`：通过协议终端 API 的数据授权流程获取
   framework_token（需先配置 API Key/JWT）。用户在网页版控制台确认后，CLI
   直接复用其现有凭证，**不会发起新的森空岛登录**，与网页版互不冲突。
 - `gacha`/`game` 命令会自动获取游戏凭证：已保存凭证有效则直接使用；过期则
@@ -108,5 +108,5 @@ endfield
 - `--qr` 的二维码直接渲染在终端中（Unicode 半块字符），同时保存 PNG 到临时目录
   并打印路径，方便 AI 助手读取后直接在对话中展示；不再自动弹出图片浏览器。
 - 扫码登录成功后会自动同步平台绑定记录，网页版刷新页面即可复用最新凭证。
-- `endfield auth status` 会显示 Framework Token 的有效性（有效/已过期/未知），
+- `endfield-cli auth status` 会显示 Framework Token 的有效性（有效/已过期/未知），
   便于排查 gacha 等命令报 401/403 的问题。
