@@ -373,10 +373,28 @@ def gacha_sync(uid: str | None, show_status: bool, watch: bool, timeout: int) ->
     result = safe_request("POST", "/api/endfield/gacha/fetch", json=payload)
     data = handle_response(result, "抽卡记录同步已触发（后台异步执行）")
     if data:
+        # 响应中的账号位于 data.target（game_uid/nickname/server_name）
+        target = data.get("target") or {}
+        account = (
+            uid
+            or target.get("game_uid")
+            or target.get("role_id")
+            or "-"
+        )
+        nickname = target.get("nickname") or ""
+        server = target.get("server_name") or target.get("channel_name") or ""
+        account_label = f"{nickname} (UID {account})" if nickname and account != "-" else account
         print_key_value([
             ("任务状态", data.get("status", "-")),
-            ("账号", data.get("account_uid", uid or "-")),
+            ("账号", account_label),
+            ("服务器", server or "-"),
         ], "同步任务")
+        if account == "-":
+            console.print("[yellow]⚠[/] 未解析到同步账号，同步可能无法取数")
+            console.print("    [dim]可指定游戏 UID: endfield gacha sync --uid <游戏UID>[/]")
+        else:
+            console.print("[dim]   同步在后台异步执行，可查看进度: endfield gacha sync --status[/]")
+            console.print("[dim]   或等待完成: endfield gacha sync --watch[/]")
 
     if watch:
         _watch_sync(timeout)
