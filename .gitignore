@@ -8,3 +8,9 @@ wheels/
 
 # Virtual environments
 .venv
+
+# AI Agents
+AGENTS.md
+CLAUDE.md
+QWEN.md
+CLAUDE.md
