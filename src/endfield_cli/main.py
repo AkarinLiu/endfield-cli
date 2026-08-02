@@ -5,7 +5,7 @@
     endfield auth login           设置 JWT 登录凭证
     endfield auth apikey          设置 API Key
     endfield auth anonymous       设置匿名访问
-    endfield auth framework       设置游戏数据凭证
+    endfield auth framework       设置游戏数据凭证 (--authorize 网页授权 / --qr 扫码)
 
     endfield game character       查询角色
     endfield game weapon          查询武器
@@ -55,7 +55,7 @@ from .utils import console
 
 
 @click.group()
-@click.version_option(version="0.2.4", prog_name="endfield")
+@click.version_option(version="0.2.5", prog_name="endfield")
 @click.option("--base-url", envvar="ENDFIELD_BASE_URL", help="API 基础地址")
 def main(base_url: str | None) -> None:
     """终末地协议终端 CLI — Endfield API 命令行工具集.

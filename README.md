@@ -33,7 +33,10 @@ endfield auth anonymous          # 匿名访问
 endfield auth login              # JWT 登录
 endfield auth apikey             # API Key
 
-# 2. 开始使用
+# 2. 配置游戏数据凭证（获取抽卡记录等个人数据）
+endfield auth framework --authorize   # 协议终端网页授权（推荐，与网页版共用凭证）
+
+# 3. 开始使用
 endfield game character --rarity 6
 endfield wiki operator "干员名"
 endfield gacha simulate --count 10
@@ -48,7 +51,7 @@ endfield
 │   ├── login        设置 JWT
 │   ├── apikey       设置 API Key
 │   ├── anonymous    设置匿名访问
-│   ├── framework    设置游戏数据凭证 (--qr 扫码登录 / --force 强制重登)
+│   ├── framework    设置游戏数据凭证 (--authorize 网页授权 / --qr 扫码 / --force 强制)
 │   ├── switch       切换认证模式
 │   └── clear        清除凭证
 ├── game             游戏数据
@@ -92,9 +95,12 @@ endfield
 ## 与网页版控制台的森空岛登录共存
 
 同一森空岛账号在平台上仅保留一份有效 Framework Token，网页版控制台与 CLI
-共用该账号时会互相顶掉对方的凭证。为避免冲突：
+共用该账号时会互相顶掉对方的凭证。推荐直接用**网页授权**方式获取凭证：
 
-- `endfield auth framework --qr` 会先校验本地已保存的 token，仍有效时提示确认，
+- `endfield auth framework --authorize`：通过协议终端 API 的数据授权流程获取
+  framework_token（需先配置 API Key/JWT）。用户在网页版控制台确认后，CLI
+  直接复用其现有凭证，**不会发起新的森空岛登录**，与网页版互不冲突。
+- 若使用 `--qr` 扫码登录：CLI 会先校验本地已保存的 token，仍有效时提示确认，
   不会无谓地重新扫码顶掉网页版登录；确需重新登录请加 `--force`。
 - 扫码登录成功后会自动同步平台绑定记录，网页版刷新页面即可复用最新凭证。
 - `endfield auth status` 会显示 Framework Token 的有效性（有效/已过期/未知），

@@ -5,6 +5,7 @@ import os
 import tempfile
 import time
 import webbrowser
+from datetime import datetime
 from pathlib import Path
 
 import click
@@ -13,6 +14,13 @@ import httpx
 from ..client import client
 from ..config import config
 from ..utils import console, print_key_value, success, error_exit, info
+
+# 网页授权（数据授权）参数
+AUTHORIZE_CLIENT_ID = "endfield-cli"
+AUTHORIZE_CLIENT_NAME = "endfield-cli"
+AUTHORIZE_SCOPES = ["game_data"]
+# 授权确认页位于网页版控制台（非 API 域名）；可通过环境变量覆盖
+WEB_CONSOLE_URL = os.environ.get("ENDFIELD_WEB_URL", "https://end.shallow.ink").rstrip("/")
 
 
 @click.group(name="auth")
@@ -81,24 +89,30 @@ def auth_apikey(key: str) -> None:
 
 @auth_group.command("framework")
 @click.option("--token", "-t", prompt=False, hide_input=True, help="Framework Token (森空岛)")
-@click.option("--qr", "qr_mode", is_flag=True, help="通过森空岛 App 扫码登录获取")
-@click.option("--force", "-f", is_flag=True, help="跳过有效性检查，强制重新扫码登录")
-def auth_framework(token: str | None, qr_mode: bool, force: bool) -> None:
+@click.option("--qr", "qr_mode", is_flag=True, help="森空岛 App 扫码登录获取")
+@click.option("--authorize", "authorize_mode", is_flag=True, help="协议终端网页授权获取（推荐，与网页版共用凭证）")
+@click.option("--force", "-f", is_flag=True, help="跳过有效性检查，强制重新登录/授权")
+def auth_framework(token: str | None, qr_mode: bool, authorize_mode: bool, force: bool) -> None:
     """设置游戏数据凭证 (Framework Token).
 
-    通过森空岛登录获取，用于查询个人游戏数据。
-    两种方式：
-      endfield auth framework --qr   森空岛 App 扫码登录（推荐）
-      endfield auth framework        直接输入已有 Token
+    通过森空岛登录或协议终端网页授权获取，用于查询个人游戏数据。
+    三种方式：
+      endfield auth framework --authorize   协议终端网页授权（推荐，与网页版共用凭证）
+      endfield auth framework --qr         森空岛 App 扫码登录
+      endfield auth framework              直接输入已有 Token
     """
-    if qr_mode:
+    if qr_mode and authorize_mode:
+        error_exit("--qr 与 --authorize 不能同时使用")
+    if authorize_mode or qr_mode:
         if not force and _confirm_redundant_login():
             return
-        token = _framework_via_qr()
+        token = _framework_via_authorize() if authorize_mode else _framework_via_qr()
     if not token:
         token = click.prompt("Framework Token (森空岛)", hide_input=True)
     config.framework_token = token
     success("Framework Token 已设置")
+    if authorize_mode:
+        console.print("  [dim]已与 网页版控制台 共用同一账号凭证，互不影响[/]")
     console.print(f"  [dim]Token:[/] {token[:12]}...{token[-6:] if len(token) > 18 else ''}")
 
 
@@ -146,8 +160,94 @@ def _confirm_redundant_login() -> bool:
             info("已取消，继续使用现有 Framework Token")
             return True
     elif state == "invalid":
-        console.print("[dim]已保存的 Framework Token 已过期或失效，将重新扫码登录[/]")
+        console.print("[dim]已保存的 Framework Token 已过期或失效，将重新获取凭证[/]")
     return False
+
+
+def _authorize_deadline(expires_at: str | None) -> float:
+    """授权请求有效时长（秒），取 expires_at 与上限的较小值."""
+    if expires_at:
+        try:
+            ts = datetime.fromisoformat(expires_at.replace("Z", "+00:00")).timestamp()
+            remaining = ts - time.time()
+            if remaining > 0:
+                return min(remaining, 600)
+        except (ValueError, TypeError):
+            pass
+    return 300
+
+
+def _framework_via_authorize() -> str:
+    """协议终端网页授权流程，直接通过 API 获取 framework_token.
+
+    用户已在 网页版控制台 完成森空岛登录并绑定角色时，复用其现有凭证，
+    不再发起新的森空岛扫码登录，与网页版互不冲突。
+    流程：创建授权请求 → 用户网页确认 → 轮询获取 framework_token。
+    """
+    if not (config.api_key or config.access_token):
+        error_exit(
+            "网页授权需要先配置 API Key 或 JWT 登录: endfield auth apikey / endfield auth login"
+        )
+
+    console.print("[bold cyan]协议终端网页授权[/]")
+    console.print("  1. 正在创建授权请求...")
+    resp = client.post(
+        "/api/v1/authorization/requests",
+        json={
+            "client_id": AUTHORIZE_CLIENT_ID,
+            "client_name": AUTHORIZE_CLIENT_NAME,
+            "client_type": "cli",
+            "scopes": AUTHORIZE_SCOPES,
+        },
+    )
+    if resp.get("code") != 0:
+        error_exit(f"创建授权请求失败: {resp.get('message')}")
+    data = resp.get("data") or {}
+    request_id = data.get("request_id")
+    auth_url = data.get("auth_url") or ""
+    if not request_id:
+        error_exit("授权请求响应缺少 request_id")
+
+    full_url = auth_url if auth_url.startswith("http") else f"{WEB_CONSOLE_URL}{auth_url}"
+    console.print("  2. 请在浏览器中完成授权确认（需登录网页版控制台）")
+    console.print(f"     授权地址: [cyan]{full_url}[/]")
+    console.print("     [dim]网页版确认后将直接复用其账号凭证，无需再次森空岛扫码[/]")
+    try:
+        webbrowser.open(full_url)
+    except Exception:
+        pass
+
+    # 轮询授权状态
+    deadline = time.time() + _authorize_deadline(data.get("expires_at"))
+    last_status = ""
+    while time.time() < deadline:
+        time.sleep(2)
+        try:
+            sresp = client.get(f"/api/v1/authorization/requests/{request_id}/status")
+            sdata = sresp.get("data") or {}
+        except Exception:
+            continue
+        status = sdata.get("status", "")
+        if status and status != last_status:
+            console.print(f"  [dim]状态: {status}[/]")
+            last_status = status
+        if status == "approved":
+            token = (
+                sdata.get("framework_token")
+                or sdata.get("token")
+                or sdata.get("access_token")
+            )
+            if token:
+                console.print("  [green]✓[/] 授权成功")
+                return token
+            console.print("[yellow]⚠[/] 授权已通过，但响应缺少 framework_token")
+            error_exit("授权成功但未获取到凭证，请重试")
+        elif status in ("rejected", "expired", "failed", "cancelled"):
+            console.print(f"[yellow]⚠[/] 授权未完成 (状态: {status})")
+            error_exit("授权已拒绝或过期，请重试 endfield auth framework --authorize")
+
+    console.print("[yellow]⚠[/] 等待授权超时")
+    error_exit("未在有效期内确认授权，请重试 endfield auth framework --authorize")
 
 
 def _framework_via_qr() -> str:
