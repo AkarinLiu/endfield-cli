@@ -53,6 +53,7 @@ class EndfieldClient:
         params: Optional[dict] = None,
         json: Optional[dict] = None,
         extra_headers: Optional[dict] = None,
+        timeout: Optional[float] = None,
     ) -> dict[str, Any]:
         """发送 API 请求，返回解析后的 JSON 响应."""
         headers = self._get_auth_headers()
@@ -65,6 +66,7 @@ class EndfieldClient:
             params=params,
             json=json,
             headers=headers,
+            timeout=timeout,
         )
         response.raise_for_status()
         data = response.json()

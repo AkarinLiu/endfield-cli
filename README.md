@@ -48,7 +48,7 @@ endfield
 │   ├── login        设置 JWT
 │   ├── apikey       设置 API Key
 │   ├── anonymous    设置匿名访问
-│   ├── framework    设置游戏数据凭证
+│   ├── framework    设置游戏数据凭证 (--qr 扫码登录 / --force 强制重登)
 │   ├── switch       切换认证模式
 │   └── clear        清除凭证
 ├── game             游戏数据
@@ -88,3 +88,14 @@ endfield
 
 - 文档: https://end-docs.shallow.ink
 - API Base URL: https://end-api.shallow.ink
+
+## 与网页版控制台的森空岛登录共存
+
+同一森空岛账号在平台上仅保留一份有效 Framework Token，网页版控制台与 CLI
+共用该账号时会互相顶掉对方的凭证。为避免冲突：
+
+- `endfield auth framework --qr` 会先校验本地已保存的 token，仍有效时提示确认，
+  不会无谓地重新扫码顶掉网页版登录；确需重新登录请加 `--force`。
+- 扫码登录成功后会自动同步平台绑定记录，网页版刷新页面即可复用最新凭证。
+- `endfield auth status` 会显示 Framework Token 的有效性（有效/已过期/未知），
+  便于排查 gacha 等命令报 401/403 的问题。
