@@ -62,8 +62,13 @@ endfield auth apikey
 endfield auth anonymous
 
 # 设置游戏数据凭证 (Framework Token)
-endfield auth framework --qr   # 推荐：森空岛 App 扫码登录（自动绑定账号）
-endfield auth framework       # 直接输入已有 Token
+endfield auth framework --authorize  # 推荐：协议终端网页授权（与网页版共用凭证，互不冲突）
+endfield auth framework --qr        # 森空岛 App 扫码登录
+endfield auth framework             # 直接输入已有 Token
+endfield auth framework --qr --force  # 跳过有效性检查，强制重新扫码
+
+# 查看当前认证状态（含 Framework Token 有效性）
+endfield auth status
 
 # 切换认证模式
 endfield auth switch jwt|apikey|anonymous
@@ -73,7 +78,24 @@ endfield auth switch jwt|apikey|anonymous
 
 - `ENDFIELD_BASE_URL`: API 基础地址 (默认: `https://end-api.shallow.ink`)
 
-### Framework Token 获取流程（扫码登录）
+### Framework Token 获取流程
+
+#### 方式一：协议终端网页授权（推荐）
+
+```bash
+endfield auth framework --authorize
+```
+
+无需森空岛扫码，直接使用协议终端 API 的数据授权流程获取凭证：
+1. 调用 `POST /api/v1/authorization/requests` 创建授权请求
+2. 浏览器打开授权地址，在**网页版控制台**确认（需已登录）
+3. 轮询 `GET /api/v1/authorization/requests/{id}/status`，授权成功后直接返回 framework_token
+4. 保存到系统 keyring
+
+> 要求已配置 API Key 或 JWT（`endfield auth apikey` / `endfield auth login`）。
+> 该方式**复用网页版控制台的现有凭证**，不会发起新的森空岛登录，与网页版互不冲突。
+
+#### 方式二：森空岛扫码登录
 
 ```bash
 endfield auth framework --qr
@@ -88,6 +110,12 @@ endfield auth framework --qr
 
 > 注意：confirm 必须在扫码状态为 `done` 时调用（`authed` 时调用会返回 404）；
 > 已配置 API Key 时自动绑定，抽卡同步（`gacha sync`）才能使用。
+
+> ⚠ **与网页版控制台共存**：同一森空岛账号在平台上仅保留一份有效凭证，重新扫码
+> 登录会签发新 token 并使旧 token（如网页版正在使用的凭证）失效。因此
+> `endfield auth framework --qr` 会先校验本地已保存的 token：仍有效时提示确认，
+> 避免无谓顶掉网页版登录；确需重新登录可用 `--force` 跳过确认。登录成功后
+> 会自动同步绑定记录，网页版刷新页面即可复用最新凭证。
 
 ## CLI 命令参考
 
