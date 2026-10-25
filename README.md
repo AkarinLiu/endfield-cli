@@ -5,6 +5,7 @@
 ## 功能
 
 - 🎮 **游戏数据查询** — 角色详情、武器装备、搜索
+- 👤 **玩家数据** — 现有干员列表/详情、武器列表/详情（需 Framework Token）
 - 📚 **Wiki 百科** — 干员、武器、物品、活动数据
 - 🏗️ **蓝图库社区** — 搜索、发布、点赞、收藏、评论
 - 🎰 **抽卡统计** — 记录同步、详细记录查看/导出、出货间隔与卡池水位分析、全服统计、模拟抽卡
@@ -37,6 +38,9 @@ endfield-cli auth apikey             # API Key
 endfield-cli auth framework --authorize   # 协议终端网页授权（推荐，与网页版共用凭证）
 
 # 3. 开始使用
+endfield-cli player chars            # 查看自己现有的干员
+endfield-cli player char "别礼"      # 干员详情（技能/天赋/装备/武器）
+endfield-cli player weapons          # 查看现有武器
 endfield-cli game character --rarity 6
 endfield-cli wiki operator "干员名"
 endfield-cli gacha simulate --count 10
@@ -58,6 +62,12 @@ endfield-cli
 │   ├── character    角色查询
 │   ├── weapon       武器查询
 │   └── search       搜索
+├── player           玩家数据 (需 Framework Token)
+│   ├── info         账号概览
+│   ├── chars        现有干员列表
+│   ├── char         干员详情
+│   ├── weapons      现有武器列表
+│   └── weapon       武器详情
 ├── wiki             Wiki 百科
 │   ├── operator     干员
 │   ├── weapon       武器
@@ -86,6 +96,34 @@ endfield-cli
     ├── status       配额状态
     └── signin       签到
 ```
+
+## 玩家数据
+
+`player` 命令组用于查看**当前账号**的干员与武器，数据来自协议终端
+`/api/endfield/card/detail`（需 Framework Token，未配置时会自动引导获取）。
+
+```bash
+endfield-cli player info                     # 昵称、等级、世界等级、干员/武器数量
+endfield-cli player chars                    # 全部现有干员（含等级/精英/潜能/所持武器）
+endfield-cli player chars -r 6 -p 突击        # 按稀有度、职业筛选
+endfield-cli player chars --sort level -l 10  # 按等级排序，只看前 10
+endfield-cli player char "别礼"               # 干员详情：技能/天赋/装备词条与套装/武器基质
+endfield-cli player weapons                  # 现有武器列表（类型/等级/突破/精炼/装备者）
+endfield-cli player weapons -r 6 -t 双手剑
+endfield-cli player weapon "赫拉芬格"          # 武器详情：技能等级/基质/描述
+endfield-cli player weapon "赫拉芬格" -o 别礼  # 同名武器有多把时指定装备者
+```
+
+所有子命令都支持 `--json`，便于脚本处理。干员/武器名称支持精确、包含和模糊匹配，
+写错时会提示相近名称。
+
+`player char` 会列出该干员**已穿上的四件装备**（等级、品质、属性值、词条、所属套装）
+和**套装效果**（标注激活状态与件数）；武器部分会显示所镶嵌的**基质**及其词条、
+消耗和武器技能等级。
+
+> 说明：接口目前只返回装备在各干员身上的武器，因此 `player weapons` 列出的是
+> “已装备武器”；账号武器总数（`player info` 中的武器数）可能更多，未装备的
+> 武器暂无法通过接口获取。
 
 ## API 文档
 

@@ -1,6 +1,6 @@
 [project]
 name = "endfield-cli"
-version = "0.2.8"
+version = "0.3.0"
 description = "终末地协议终端 CLI — Endfield API 命令行工具集"
 readme = "README.md"
 requires-python = ">=3.10"

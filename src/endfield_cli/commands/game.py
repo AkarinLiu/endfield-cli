@@ -19,10 +19,12 @@ def _safe_request(method: str, path: str, **kwargs):
         if status == 403:
             console.print("[yellow]⚠[/] 该接口需要 [bold]Framework Token[/] 游戏数据凭证 (Free 计划不可用)")
             console.print("[dim]   凭证缺失/过期时本命令会自动通过网页授权获取；若仍失败：[/]")
-            console.print("[dim]     1. 网页授权: endfield auth framework --authorize[/]")
-            console.print("[dim]     2. 森空岛扫码兜底: endfield auth framework --qr[/]")
+            console.print("[dim]     1. 网页授权: endfield-cli auth framework --authorize[/]")
+            console.print("[dim]     2. 森空岛扫码兜底: endfield-cli auth framework --qr[/]")
         elif status == 400:
             console.print("[yellow]⚠[/] 请求参数不完整或无效 (HTTP 400)")
+        elif status == 429:
+            console.print("[yellow]⚠[/] 请求过于频繁 (HTTP 429)，请稍后再试")
         else:
             console.print(f"[red]✗[/] HTTP {status}: {e}")
         raise SystemExit(1)

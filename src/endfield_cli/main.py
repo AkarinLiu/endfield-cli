@@ -11,6 +11,12 @@
     endfield game weapon          查询武器
     endfield game search          搜索游戏内容
 
+    endfield player info          账号概览
+    endfield player chars         现有干员列表
+    endfield player char          干员详情
+    endfield player weapons       现有武器列表
+    endfield player weapon        武器详情
+
     endfield wiki operator        查询干员
     endfield wiki weapon          查询武器百科
     endfield wiki item            查询物品
@@ -45,6 +51,7 @@ from .commands import (
     auth,
     announcement,
     game,
+    player,
     wiki,
     blueprint,
     gacha,
@@ -55,7 +62,7 @@ from .utils import console
 
 
 @click.group()
-@click.version_option(version="0.2.8", prog_name="endfield-cli")
+@click.version_option(version="0.3.0", prog_name="endfield-cli")
 @click.option("--base-url", envvar="ENDFIELD_BASE_URL", help="API 基础地址")
 def main(base_url: str | None) -> None:
     """终末地协议终端 CLI — Endfield API 命令行工具集.
@@ -71,6 +78,7 @@ def main(base_url: str | None) -> None:
 main.add_command(auth.auth_group, "auth")
 main.add_command(announcement.announcement_group, "announcement")
 main.add_command(game.game_group, "game")
+main.add_command(player.player_group, "player")
 main.add_command(wiki.wiki_group, "wiki")
 main.add_command(blueprint.blueprint_group, "blueprint")
 main.add_command(gacha.gacha_group, "gacha")
