@@ -5,6 +5,14 @@
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [0.4.1] - 2026-12-29
+
+### Fixed
+
+- 修复安装阶段执行 `prepare` 构建脚本导致在缺少开发依赖的环境中（如 `npm install -g .`、从 Git 安装或部分包管理器）安装失败或缺少 `endfield-cli` 可执行入口的问题。
+- 构建脚本改为 `prepack`，仅在 `npm pack` / `npm publish` 前执行，不再在用户安装阶段运行。
+- 修复全局安装后 `endfield-cli` 命令可能无法使用的问题。
+
 ## [0.4.0] - 2026-12-29
 
 ### Added
@@ -34,4 +42,5 @@
 
 ## 版本链接
 
+- [0.4.1](https://github.com/AkarinLiu/endfield-cli/releases/tag/v0.4.1)
 - [0.4.0](https://github.com/AkarinLiu/endfield-cli/releases/tag/v0.4.0)

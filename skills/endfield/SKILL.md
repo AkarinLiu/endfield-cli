@@ -19,7 +19,13 @@ Endfield API 是终末地协议终端的开放接口平台，为开发者和第�
 
 ## 前置条件
 
-需要 Node.js 20 及以上版本。在项目目录中安装依赖、构建并注册全局命令：
+需要 Node.js 20 及以上版本。可以直接从 npm 全局安装：
+
+```bash
+npm install -g endfield-cli
+```
+
+或从项目源码安装（可编辑，改代码后重新构建即时生效）：
 
 ```bash
 cd <项目目录>
@@ -28,7 +34,7 @@ npm run build
 npm link            # 或 npm install -g .
 ```
 
-安装后 `endfield-cli` 命令可直接使用，无需进入项目目录。更新到最新代码：
+安装后 `endfield-cli` 命令可直接使用，无需进入项目目录。从源码更新到最新代码：
 
 ```bash
 cd <项目目录>

@@ -19,16 +19,16 @@
 ### npm（推荐）
 
 ```bash
+npm install -g endfield-cli
+```
+
+### 从源码安装
+
+```bash
 # 在项目目录中安装依赖、构建并注册全局命令
 npm install
 npm run build
 npm link            # 或 npm install -g .
-```
-
-也可以直接全局安装本地目录：
-
-```bash
-npm install -g .
 ```
 
 ## 快速开始

@@ -1,6 +1,6 @@
 {
   "name": "endfield-cli",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "description": "终末地协议终端 CLI — Endfield API 命令行工具集",
   "readme": "README.md",
   "type": "module",
@@ -22,11 +22,15 @@
   "engines": {
     "node": ">=20"
   },
+  "publishConfig": {
+    "registry": "https://registry.npmjs.org/",
+    "access": "public"
+  },
   "scripts": {
     "build": "tsc -p tsconfig.json && node scripts/postbuild.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "start": "node dist/main.js",
-    "prepare": "npm run build"
+    "prepack": "npm run build"
   },
   "dependencies": {
     "@napi-rs/keyring": "^2.1.3",
