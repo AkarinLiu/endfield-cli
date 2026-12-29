@@ -157,3 +157,7 @@ endfield-cli player weapon "赫拉芬格" -o 别礼  # 同名武器有多把时�
 ## 更新日志
 
 见 [CHANGELOG.md](CHANGELOG.md)。
+
+## 发布
+
+推送 `vX.Y.Z` 格式的 Git 标签（需与 `package.json` 版本一致）会自动触发 GitHub Actions 的 `Publish` 流水线，执行检查、构建并通过 npm trusted publishing 发布到 npm registry。

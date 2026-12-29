@@ -3,6 +3,14 @@
   "version": "0.4.1",
   "description": "终末地协议终端 CLI — Endfield API 命令行工具集",
   "readme": "README.md",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/AkarinLiu/endfield-cli.git"
+  },
+  "homepage": "https://github.com/AkarinLiu/endfield-cli#readme",
+  "bugs": {
+    "url": "https://github.com/AkarinLiu/endfield-cli/issues"
+  },
   "type": "module",
   "bin": {
     "endfield-cli": "dist/main.js"
