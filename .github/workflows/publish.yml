@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       dry_run:
-        description: "仅运行构建和 npm publish --dry-run，不实际发布"
+        description: "仅执行构建和 npm pack --dry-run，不实际发布"
         required: false
         default: false
         type: boolean
@@ -60,7 +60,7 @@ jobs:
           DRY_RUN: ${{ inputs.dry_run }}
         run: |
           if [ "$DRY_RUN" = "true" ]; then
-            npm publish --dry-run --access public
+            npm pack --dry-run
           else
             npm publish --provenance --access public
           fi
