@@ -1,19 +1,14 @@
-# Python-generated files
-__pycache__/
-*.py[oc]
-build/
+# Node.js generated files
+node_modules/
 dist/
-wheels/
-*.egg-info
-
-# Virtual environments
-.venv
+*.tsbuildinfo
+npm-debug.log*
+.npm/
 
 # AI Agents
 AGENTS.md
 CLAUDE.md
 QWEN.md
-CLAUDE.md
 
 # Generate Data
 

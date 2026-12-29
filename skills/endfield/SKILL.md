@@ -19,19 +19,22 @@ Endfield API 是终末地协议终端的开放接口平台，为开发者和第�
 
 ## 前置条件
 
-使用 [uv](https://docs.astral.sh/uv/) 安装 CLI 工具（可编辑安装，代码修改即时生效）：
+需要 Node.js 20 及以上版本。在项目目录中安装依赖、构建并注册全局命令：
 
 ```bash
 cd <项目目录>
-uv tool install -e .
+npm install
+npm run build
+npm link            # 或 npm install -g .
 ```
 
 安装后 `endfield-cli` 命令可直接使用，无需进入项目目录。更新到最新代码：
 
 ```bash
 cd <项目目录>
-uv tool install -e . --force   # 重新同步依赖并刷新入口
-endfield-cli --version             # 应显示当前版本
+npm install
+npm run build       # 重新构建 dist/
+endfield-cli --version   # 应显示当前版本
 ```
 
 ## 认证配置
@@ -266,21 +269,23 @@ endfield-cli subscription signin
 
 ## 在代码中使用
 
-```python
-from endfield_cli.client import client
-from endfield_cli.config import config
+```ts
+import { client } from "endfield-cli/client";
+import { config } from "endfield-cli/config";
 
-# 配置认证
-config.anonymous_token = "your-token"
-# 或
-config.api_key = "your-api-key"
-config.auth_mode = "apikey"
+// 配置认证
+config.anonymousToken = "your-token";
+// 或
+config.apiKey = "your-api-key";
+config.authMode = "apikey";
 
-# 发起请求（端点与 openapi.json 一致）
-result = client.get("/api/bili-wiki/operators", params={"limit": 10})
-if result["code"] == 0:
-    for op in result["data"]["operators"]:
-        print(op["name"])
+// 发起请求（端点与 openapi.json 一致）
+const result = await client.get("/api/bili-wiki/operators", {
+  params: { limit: 10 },
+});
+if (result.code === 0) {
+  console.log(JSON.stringify(result.data, null, 2));
+}
 ```
 
 ## 注意事项
