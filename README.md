@@ -14,16 +14,21 @@
 
 ## 安装
 
-### uv （推荐）
- 
+需要 Node.js 20 及以上版本。
+
+### npm（推荐）
+
 ```bash
-uv tool install -e .
+# 在项目目录中安装依赖、构建并注册全局命令
+npm install
+npm run build
+npm link            # 或 npm install -g .
 ```
 
-### pip
+也可以直接全局安装本地目录：
 
 ```bash
-pip install -e .
+npm install -g .
 ```
 
 ## 快速开始
