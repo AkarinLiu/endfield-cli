@@ -1,0 +1,37 @@
+# Changelog
+
+本项目的重要变更记录在此文件中。
+
+格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
+版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
+
+## [0.4.0] - 2026-12-29
+
+### Added
+
+- 新增 GitHub Actions **Check** 流水线（`.github/workflows/check.yml`），在 Node.js 20 / 22 下执行依赖安装、类型检查、构建和 CLI 冒烟测试。
+- 新增构建后处理脚本，确保类 Unix 系统上的 CLI 入口具有可执行权限。
+- 新增 TypeScript 库入口导出（`endfield-cli`、`endfield-cli/client`、`endfield-cli/config`、`endfield-cli/utils`）。
+- 新增 `CHANGELOG.md`。
+
+### Changed
+
+- **项目由 Python 完整重写为 TypeScript**：移除全部 Python 代码、`pyproject.toml`、`uv.lock` 与 `.python-version`。
+- CLI 框架替换为 `commander`，HTTP 客户端改用 Node.js 原生 `fetch`，终端表格和色彩渲染由内置实现完成。
+- 系统凭证继续存储在系统 keyring 中（通过 `@napi-rs/keyring`），不可用时回退到权限受限的本地凭据文件。
+- 安装与开发方式改为 Node.js 20+ 与 npm（`npm install` / `npm run build` / `npm link`）。
+- 更新 `README.md` 与 `skills/endfield/SKILL.md` 为 TypeScript 使用说明和示例。
+- 请求头 `User-Agent` 版本号改为统一读取 `VERSION` 常量。
+
+### Fixed
+
+- 修复 `--base-url` 与 `ENDFIELD_BASE_URL` 在全局客户端初始化后不生效的问题，现在会动态生效于后续请求。
+- 修复终端表格折行时在无颜色输出中泄漏 ANSI 转义序列的问题。
+
+### Removed
+
+- 移除全部 Python 源码及 Python 相关工具链配置（Python 代码零保留）。
+
+## 版本链接
+
+- [0.4.0](https://github.com/AkarinLiu/endfield-cli/releases/tag/v0.4.0)

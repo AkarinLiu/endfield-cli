@@ -1,6 +1,6 @@
 {
   "name": "endfield-cli",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "终末地协议终端 CLI — Endfield API 命令行工具集",
   "readme": "README.md",
   "type": "module",
@@ -16,6 +16,7 @@
   "files": [
     "dist",
     "README.md",
+    "CHANGELOG.md",
     "skills"
   ],
   "engines": {

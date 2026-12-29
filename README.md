@@ -153,3 +153,7 @@ endfield-cli player weapon "赫拉芬格" -o 别礼  # 同名武器有多把时�
 - 扫码登录成功后会自动同步平台绑定记录，网页版刷新页面即可复用最新凭证。
 - `endfield-cli auth status` 会显示 Framework Token 的有效性（有效/已过期/未知），
   便于排查 gacha 等命令报 401/403 的问题。
+
+## 更新日志
+
+见 [CHANGELOG.md](CHANGELOG.md)。

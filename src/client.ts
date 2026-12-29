@@ -1,6 +1,7 @@
 /** Endfield API HTTP 客户端. */
 import { config } from "./config.js";
 import { isRecord, type JsonRecord } from "./json.js";
+import { VERSION } from "./version.js";
 
 export interface HttpResponseLike {
   readonly status: number;
@@ -98,7 +99,7 @@ export class EndfieldClient {
     }
 
     const headers: Record<string, string> = {
-      "User-Agent": "endfield-cli/0.3.0",
+      "User-Agent": `endfield-cli/${VERSION}`,
       ...this.getAuthHeaders(),
       ...(options.extraHeaders ?? {}),
     };
