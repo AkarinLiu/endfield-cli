@@ -5,6 +5,22 @@
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [0.4.2] - 2026-12-29
+
+### Added
+
+- 新增浏览器授权登录命令：`endfield-cli auth browser` / `endfield-cli auth login --browser`，统一通过协议终端浏览器授权流程获取游戏数据凭证（`auth framework --authorize` 保留为兼容别名）。
+
+### Changed
+
+- 统一协议终端登录方式：同一协议终端账号仅保留一种登录方式，设置 JWT、API Key 或匿名凭证时会自动清除其他登录凭证及旧的 Framework Token。
+- 游戏数据凭证统一通过浏览器授权登录获取，`gacha` / `game` / `player` 命令自动获取凭证时不再回退到森空岛扫码登录。
+- 移除 `auth switch` 命令，不再支持多种登录方式并存切换。
+
+### Removed
+
+- 移除森空岛扫码登录（`auth framework --qr`）及扫码兜底逻辑，避免同一账号因不同登录方式产生冲突凭证。
+
 ## [0.4.1] - 2026-12-29
 
 ### Fixed
@@ -42,5 +58,6 @@
 
 ## 版本链接
 
+- [0.4.2](https://github.com/AkarinLiu/endfield-cli/releases/tag/v0.4.2)
 - [0.4.1](https://github.com/AkarinLiu/endfield-cli/releases/tag/v0.4.1)
 - [0.4.0](https://github.com/AkarinLiu/endfield-cli/releases/tag/v0.4.0)

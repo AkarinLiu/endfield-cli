@@ -57,30 +57,27 @@ Endfield API 采用双层凭证设计：
 
 ### 配置认证
 
+同一协议终端账号只使用一种登录方式：设置 JWT / API Key / 匿名模式时会自动清除其他
+登录方式及旧的 Framework Token，不支持多种登录方式并存或切换。
+
 ```bash
 # 查看当前认证状态
 endfield-cli auth status
 
-# 设置 JWT 登录
-endfield-cli auth login
+# 登录方式（三选一）
+endfield-cli auth login                 # JWT 登录（提示输入 Token；--token 可直接传入）
+endfield-cli auth apikey                # API Key 开发者凭证
+endfield-cli auth anonymous             # 匿名访问
 
-# 设置 API Key
-endfield-cli auth apikey
-
-# 设置匿名访问
-endfield-cli auth anonymous
-
-# 设置游戏数据凭证 (Framework Token)
-endfield-cli auth framework --authorize  # 推荐：协议终端网页授权（与网页版共用凭证，互不冲突）
-endfield-cli auth framework --qr        # 森空岛 App 扫码登录
-endfield-cli auth framework             # 直接输入已有 Token
-endfield-cli auth framework --qr --force  # 跳过有效性检查，强制重新扫码
+# 浏览器授权登录，获取游戏数据凭证 (Framework Token)
+endfield-cli auth login --browser       # 推荐：通过协议终端浏览器授权登录（与网页版共用凭证）
+endfield-cli auth browser               # 同上（独立命令）
+endfield-cli auth framework --authorize # 同上（兼容别名）
+endfield-cli auth framework --authorize --force  # 跳过有效性检查，强制重新授权
+endfield-cli auth framework             # 直接输入已有 Framework Token
 
 # 查看当前认证状态（含 Framework Token 有效性）
 endfield-cli auth status
-
-# 切换认证模式
-endfield-cli auth switch jwt|apikey|anonymous
 ```
 
 ### 环境变量
@@ -89,42 +86,26 @@ endfield-cli auth switch jwt|apikey|anonymous
 
 ### Framework Token 获取流程
 
-#### 方式一：协议终端网页授权（推荐）
+#### 浏览器授权登录（唯一方式，推荐）
 
 ```bash
-endfield-cli auth framework --authorize
+endfield-cli auth login --browser
+# 或 endfield-cli auth browser / endfield-cli auth framework --authorize
 ```
 
-无需森空岛扫码，直接使用协议终端 API 的数据授权流程获取凭证：
+通过协议终端 API 的数据授权流程获取凭证，无需森空岛扫码：
 1. 调用 `POST /api/v1/authorization/requests` 创建授权请求
-2. 浏览器打开授权地址，在**网页版控制台**确认（需已登录）
+2. 浏览器打开授权地址，登录并在**网页版控制台**确认授权
 3. 轮询 `GET /api/v1/authorization/requests/{id}/status`，授权成功后直接返回 framework_token
 4. 保存到系统 keyring
 
-> 要求已配置 API Key 或 JWT（`endfield-cli auth apikey` / `endfield-cli auth login`）。
-> 该方式**复用网页版控制台的现有凭证**，不会发起新的森空岛登录，与网页版互不冲突。
-
-#### 方式二：森空岛扫码登录
-
-```bash
-endfield-cli auth framework --qr
-```
-
-该命令自动完成以下步骤：
-1. 调用 `GET /login/endfield/qr` 获取二维码（**直接显示在终端**，同时保存 PNG 到临时目录并打印路径，AI 助手可读取该图片在对话中展示）
-2. 用户用**森空岛 App → 扫一扫**扫码并在手机上确认
-3. 轮询 `GET /login/endfield/qr/status` 至状态 `done` 后，调用 `POST /login/endfield/qr/confirm` 获取正式 token
-4. 自动调用 `POST /api/v1/bindings` 将 token 绑定到当前 API Key（幂等，重复绑定返回“绑定更新成功”）
-5. 保存到系统 keyring
-
-> 注意：confirm 必须在扫码状态为 `done` 时调用（`authed` 时调用会返回 404）；
-> 已配置 API Key 时自动绑定，抽卡同步（`gacha sync`）才能使用。
-
-> ⚠ **与网页版控制台共存**：同一森空岛账号在平台上仅保留一份有效凭证，重新扫码
-> 登录会签发新 token 并使旧 token（如网页版正在使用的凭证）失效。因此
-> `endfield-cli auth framework --qr` 会先校验本地已保存的 token：仍有效时提示确认，
-> 避免无谓顶掉网页版登录；确需重新登录可用 `--force` 跳过确认。登录成功后
-> 会自动同步绑定记录，网页版刷新页面即可复用最新凭证。
+> 要求已配置协议终端账号凭证（API Key 或 JWT：`endfield-cli auth apikey` / `endfield-cli auth login`）。
+> 该方式**复用当前协议终端账号在网页版控制台的现有凭证**，不会发起新的森空岛登录，
+> 与网页版互不冲突。`gacha` / `game` / `player` 命令在凭证缺失或过期时也会自动发起
+> 浏览器授权登录。
+>
+> 同一协议终端账号仅使用一种登录方式：不再支持森空岛扫码登录（`--qr`）及扫码兜底，
+> 避免同一账号因不同登录方式产生多份互相冲突的凭证。
 
 ## CLI 命令参考
 
@@ -187,9 +168,9 @@ endfield-cli blueprint publish --title "标题" --description "描述" --code <�
 
 ### 抽卡统计 (`endfield-cli gacha`)
 
-> 前置条件：gacha 相关命令会自动获取游戏凭证（协议终端网页授权优先，
-> 森空岛扫码兜底），无需手动配置；自动绑定（`POST /api/v1/bindings`）
-> 后 `sync/stats` 才能正常使用。
+> 前置条件：gacha 相关命令会自动通过浏览器授权登录获取游戏凭证（复用当前协议终端
+> 账号凭证），无需手动配置；自动绑定（`POST /api/v1/bindings`）后 `sync/stats`
+> 才能正常使用。
 
 ```bash
 # 同步抽卡记录（需 Framework Token，后台异步执行）
@@ -302,4 +283,4 @@ if (result.code === 0) {
 4. 评论蓝图和平台签到需要人机验证（PoW + CAPTCHA），验证码 Token 需通过 Web 控制台获取
 5. 凭证安全存储: JWT Token、API Key、Framework Token 使用系统 keyring 存储
 6. 模拟抽卡结果为通用显示（星级 + UP/限定标记），角色名称可参考 `endfield-cli gacha simulate --list-pools`
-7. 错误提示会显示 API 真实消息并给出指引：HTTP 400 提示缺少 framework_token 时运行 `endfield-cli auth framework --authorize`；Framework Token 过期（401）时 `gacha`/`game` 命令会自动重新获取（网页授权优先，森空岛扫码兜底），也可手动执行 `endfield-cli auth framework --authorize` 或 `endfield-cli auth framework --qr`
+7. 错误提示会显示 API 真实消息并给出指引：HTTP 400 提示缺少 framework_token 时运行 `endfield-cli auth login --browser`；Framework Token 过期（401）时 `gacha`/`game`/`player` 命令会自动通过浏览器授权登录重新获取，也可手动执行 `endfield-cli auth login --browser` 或 `endfield-cli auth browser`

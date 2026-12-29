@@ -34,13 +34,13 @@ npm link            # 或 npm install -g .
 ## 快速开始
 
 ```bash
-# 1. 配置认证（三选一）
+# 1. 配置协议终端账号登录方式（三选一；同一账号仅保留一种登录方式）
 endfield-cli auth anonymous          # 匿名访问
-endfield-cli auth login              # JWT 登录
+endfield-cli auth login              # JWT 登录（--token 可直接传入）
 endfield-cli auth apikey             # API Key
 
-# 2. 配置游戏数据凭证（获取抽卡记录等个人数据）
-endfield-cli auth framework --authorize   # 协议终端网页授权（推荐，与网页版共用凭证）
+# 2. 浏览器授权登录，获取游戏数据凭证（获取抽卡记录等个人数据）
+endfield-cli auth login --browser    # 推荐，也可用 auth browser / auth framework --authorize
 
 # 3. 开始使用
 endfield-cli player chars            # 查看自己现有的干员
@@ -55,13 +55,13 @@ endfield-cli gacha simulate --count 10
 
 ```
 endfield-cli
-├── auth             认证管理
+├── auth             认证管理（同一协议终端账号仅使用一种登录方式）
 │   ├── status       查看状态
-│   ├── login        设置 JWT
+│   ├── login        设置 JWT / --browser 浏览器授权登录
+│   ├── browser      浏览器授权登录（统一获取游戏数据凭证）
 │   ├── apikey       设置 API Key
 │   ├── anonymous    设置匿名访问
-│   ├── framework    设置游戏数据凭证 (--authorize 网页授权 / --qr 扫码 / --force 强制)
-│   ├── switch       切换认证模式
+│   ├── framework    设置游戏数据凭证 (--authorize 浏览器授权登录 / --force 强制)
 │   └── clear        清除凭证
 ├── game             游戏数据
 │   ├── character    角色查询
@@ -135,24 +135,24 @@ endfield-cli player weapon "赫拉芬格" -o 别礼  # 同名武器有多把时�
 - 文档: https://end-docs.shallow.ink
 - API Base URL: https://end-api.shallow.ink
 
-## 与网页版控制台的森空岛登录共存
+## 统一登录与浏览器授权登录
 
-同一森空岛账号在平台上仅保留一份有效 Framework Token，网页版控制台与 CLI
-共用该账号时会互相顶掉对方的凭证。推荐直接用**网页授权**方式获取凭证：
+同一协议终端账号的不同数据统一使用一种登录方式。CLI 只保留一份当前登录凭证：
+设置新的登录方式（JWT / API Key / 匿名）时会自动清除其他登录方式以及旧的
+Framework Token，避免不同数据混用不同账号或不同登录方式。
 
-- `endfield-cli auth framework --authorize`：通过协议终端 API 的数据授权流程获取
-  framework_token（需先配置 API Key/JWT）。用户在网页版控制台确认后，CLI
-  直接复用其现有凭证，**不会发起新的森空岛登录**，与网页版互不冲突。
-- `gacha`/`game` 命令会自动获取游戏凭证：已保存凭证有效则直接使用；过期则
-  自动发起网页授权；若网页版凭证本身已失效（森空岛会话过期），自动改用
-  **森空岛扫码登录兜底**，确保命令可正常取数。
-- 若使用 `--qr` 扫码登录：CLI 会先校验本地已保存的 token，仍有效时提示确认，
-  不会无谓地重新扫码顶掉网页版登录；确需重新登录请加 `--force`。
-- `--qr` 的二维码直接渲染在终端中（Unicode 半块字符），同时保存 PNG 到临时目录
-  并打印路径，方便 AI 助手读取后直接在对话中展示；不再自动弹出图片浏览器。
-- 扫码登录成功后会自动同步平台绑定记录，网页版刷新页面即可复用最新凭证。
-- `endfield-cli auth status` 会显示 Framework Token 的有效性（有效/已过期/未知），
-  便于排查 gacha 等命令报 401/403 的问题。
+游戏数据凭证（Framework Token）统一通过**浏览器授权登录**获取：
+
+- `endfield-cli auth login --browser`（或 `endfield-cli auth browser`）：通过协议终端
+  数据授权流程获取 framework_token（需先配置 API Key 或 JWT）。用户在浏览器中登录
+  协议终端账号并确认授权后，CLI 轮询获取凭证，直接复用该账号现有凭证，
+  **不会发起新的森空岛登录**，与网页版控制台互不冲突。
+- `gacha` / `game` / `player` 命令会自动通过浏览器授权登录获取游戏凭证：已保存凭证
+  有效则直接使用；缺失或过期时自动发起浏览器授权登录。不再提供森空岛扫码登录或
+  扫码兜底，确保同一个协议终端账号只使用一种登录方式。
+- `endfield-cli auth framework --authorize` 仍作为浏览器授权登录的兼容别名。
+- `endfield-cli auth status` 会显示当前登录方式及 Framework Token 的有效性
+  （有效/已过期/未知），便于排查 gacha 等命令报 401/403 的问题。
 
 ## 更新日志
 

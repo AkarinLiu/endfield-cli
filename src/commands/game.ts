@@ -22,7 +22,7 @@ export async function safeRequestGame(
   path: string,
   options?: RequestOptions,
 ): Promise<JsonRecord> {
-  /** 请求真实 API；凭证缺失/过期时自动通过网页授权获取，对权限/参数错误给出友好提示. */
+  /** 请求真实 API；凭证缺失/过期时自动通过浏览器授权登录获取，对权限/参数错误给出友好提示. */
   await ensureFrameworkToken();
   try {
     return await client.request(method, path, options);
@@ -36,13 +36,13 @@ export async function safeRequestGame(
         "[yellow]⚠[/] 该接口需要 [bold]Framework Token[/] 游戏数据凭证 (Free 计划不可用)",
       );
       console.print(
-        "[dim]   凭证缺失/过期时本命令会自动通过网页授权获取；若仍失败：[/]",
+        "[dim]   凭证缺失/过期时本命令会自动通过浏览器授权登录获取；若仍失败：[/]",
       );
       console.print(
-        "[dim]     1. 网页授权: endfield-cli auth framework --authorize[/]",
+        "[dim]     1. 浏览器授权登录: endfield-cli auth login --browser[/]",
       );
       console.print(
-        "[dim]     2. 森空岛扫码兜底: endfield-cli auth framework --qr[/]",
+        "[dim]     2. 检查协议终端账号登录: endfield-cli auth status[/]",
       );
     } else if (status === 400) {
       console.print("[yellow]⚠[/] 请求参数不完整或无效 (HTTP 400)");

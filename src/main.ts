@@ -3,10 +3,11 @@
  *
  * 用法:
  *     endfield-cli auth status          查看认证状态
- *     endfield-cli auth login           设置 JWT 登录凭证
+ *     endfield-cli auth login           登录协议终端账号 (--browser 浏览器授权登录 / --token JWT)
+ *     endfield-cli auth browser         浏览器授权登录（统一获取游戏数据凭证）
  *     endfield-cli auth apikey          设置 API Key
  *     endfield-cli auth anonymous       设置匿名访问
- *     endfield-cli auth framework       设置游戏数据凭证 (--authorize 网页授权 / --qr 扫码)
+ *     endfield-cli auth framework       设置游戏数据凭证 (--authorize 浏览器授权登录)
  *
  *     endfield-cli game character       查询角色
  *     endfield-cli game weapon          查询武器

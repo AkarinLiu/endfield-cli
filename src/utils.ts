@@ -520,16 +520,13 @@ export async function safeRequest(
       );
       if (apiMessage.toLowerCase().includes("framework")) {
         console.print(
-          "[dim]   Framework Token 过期时可自动重新获取: endfield auth framework --authorize[/]",
-        );
-        console.print(
-          "[dim]   或森空岛扫码兜底: endfield auth framework --qr[/]",
+          "[dim]   Framework Token 过期时可自动重新获取: endfield auth login --browser[/]",
         );
       }
     } else if (status === 403) {
       console.print(`[yellow]⚠[/] 该接口需要更高级别权限 (HTTP 403)${detail}`);
       console.print(
-        "[dim]   游戏数据接口需 Framework Token: endfield auth framework[/]",
+        "[dim]   游戏数据接口需浏览器授权登录获取 Framework Token: endfield auth login --browser[/]",
       );
       console.print(
         "[dim]   社区写操作需有效 API Key / JWT[/]",
@@ -542,7 +539,7 @@ export async function safeRequest(
           "[dim]   此接口需要 Framework Token (游戏凭证) 才能访问[/]",
         );
         console.print(
-          "[dim]   请通过 森空岛 获取后配置: endfield auth framework[/]",
+          "[dim]   请通过浏览器授权登录获取: endfield auth login --browser[/]",
         );
       } else {
         console.print(

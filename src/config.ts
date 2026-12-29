@@ -151,14 +151,40 @@ export class Config {
     return typeof value === "string" && value !== "" ? value : null;
   }
 
-  set anonymousToken(token: string | null) {
-    const data = this.load();
-    if (token) {
-      data["anonymous_token"] = token;
-    } else {
-      delete data["anonymous_token"];
+  /** 清除除指定方式外的其他接口凭证，保证同一账号只使用一种登录方式. */
+  private clearOtherAuthMethods(mode: AuthMode): void {
+    if (mode !== "anonymous") {
+      const data = this.load();
+      if (hasOwn(data, "anonymous_token")) {
+        delete data["anonymous_token"];
+        this.save(data);
+      }
     }
+    if (mode !== "jwt") {
+      deleteSecret("access_token");
+    }
+    if (mode !== "apikey") {
+      deleteSecret("api_key");
+    }
+  }
+
+  set anonymousToken(token: string | null) {
+    if (!token) {
+      const data = this.load();
+      delete data["anonymous_token"];
+      this.save(data);
+      return;
+    }
+    const changed = this.anonymousToken !== token || this.authMode !== "anonymous";
+    this.clearOtherAuthMethods("anonymous");
+    const data = this.load();
+    data["anonymous_token"] = token;
     this.save(data);
+    if (changed) {
+      // 登录方式或账号变化后，旧的游戏数据凭证不再复用
+      deleteSecret("framework_token");
+    }
+    this.authMode = "anonymous";
   }
 
   // ---- JWT Access Token ----
@@ -168,11 +194,17 @@ export class Config {
   }
 
   set accessToken(token: string | null) {
-    if (token) {
-      setSecret("access_token", token);
-    } else {
+    if (!token) {
       deleteSecret("access_token");
+      return;
     }
+    const changed = this.accessToken !== token || this.authMode !== "jwt";
+    this.clearOtherAuthMethods("jwt");
+    setSecret("access_token", token);
+    if (changed) {
+      deleteSecret("framework_token");
+    }
+    this.authMode = "jwt";
   }
 
   // ---- API Key ----
@@ -182,11 +214,17 @@ export class Config {
   }
 
   set apiKey(key: string | null) {
-    if (key) {
-      setSecret("api_key", key);
-    } else {
+    if (!key) {
       deleteSecret("api_key");
+      return;
     }
+    const changed = this.apiKey !== key || this.authMode !== "apikey";
+    this.clearOtherAuthMethods("apikey");
+    setSecret("api_key", key);
+    if (changed) {
+      deleteSecret("framework_token");
+    }
+    this.authMode = "apikey";
   }
 
   // ---- Framework Token ----

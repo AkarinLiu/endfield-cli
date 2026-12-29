@@ -1,20 +1,9 @@
 /** 认证管理命令. */
-import { Argument, Command } from "commander";
-import fs from "node:fs";
-import os from "node:os";
-import path from "node:path";
-import { pathToFileURL } from "node:url";
+import { Command } from "commander";
 import { client, HttpStatusError, RequestError } from "../client.js";
-import { config, type AuthMode } from "../config.js";
-import {
-  asNumber,
-  asRecord,
-  asRecords,
-  asString,
-  type JsonRecord,
-} from "../json.js";
+import { config } from "../config.js";
+import { asRecord, asString, type JsonRecord } from "../json.js";
 import { promptConfirm, promptHidden } from "../prompt.js";
-import { decodeQrPng, renderQr, toGrid } from "../qr.js";
 import { CliExit } from "../errors.js";
 import {
   console,
@@ -26,7 +15,7 @@ import {
   success,
 } from "../utils.js";
 
-// 网页授权（数据授权）参数
+// 浏览器授权登录（数据授权）参数
 const AUTHORIZE_CLIENT_ID = "endfield-cli";
 const AUTHORIZE_CLIENT_NAME = "endfield-cli";
 const AUTHORIZE_SCOPES = ["game_data"];
@@ -34,14 +23,6 @@ const AUTHORIZE_SCOPES = ["game_data"];
 const WEB_CONSOLE_URL = (
   process.env.ENDFIELD_WEB_URL ?? "https://end.shallow.ink"
 ).replace(/\/+$/, "");
-
-function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
-}
-
-function isAuthMode(value: string): value is AuthMode {
-  return value === "anonymous" || value === "jwt" || value === "apikey";
-}
 
 export function createAuthCommand(): Command {
   const authGroup = new Command("auth").description("管理 API 认证凭证");
@@ -64,20 +45,76 @@ export function createAuthCommand(): Command {
           state === "valid"
             ? "有效"
             : state === "invalid"
-              ? "已过期，建议重新登录"
+              ? "已过期，建议重新浏览器授权登录"
               : "状态未知";
         ftDesc = `已设置 (${stateLabel})`;
       }
 
       const items: Array<[string, unknown]> = [
-        ["认证模式", modeDisplay[mode] ?? mode],
+        ["登录方式", modeDisplay[mode] ?? mode],
         ["API 地址", config.baseUrl],
-        ["Anonymous Token", config.anonymousToken ? "已设置" : "未设置"],
-        ["Access Token (JWT)", config.accessToken ? "已设置" : "未设置"],
-        ["API Key", config.apiKey ? "已设置" : "未设置"],
+        [
+          "Anonymous Token",
+          mode === "anonymous" && config.anonymousToken ? "已设置" : "未设置",
+        ],
+        [
+          "Access Token (JWT)",
+          mode === "jwt" && config.accessToken ? "已设置" : "未设置",
+        ],
+        [
+          "API Key",
+          mode === "apikey" && config.apiKey ? "已设置" : "未设置",
+        ],
         ["Framework Token (游戏凭证)", ftDesc],
       ];
       printKeyValue(items, "认证状态");
+    });
+
+  authGroup
+    .command("login")
+    .description(
+      "登录协议终端账号 (默认设置 JWT；--browser 使用浏览器授权登录获取游戏数据凭证)",
+    )
+    .option("-t, --token <token>", "JWT Access Token")
+    .option(
+      "-b, --browser",
+      "浏览器授权登录（推荐，通过协议终端授权获取游戏数据凭证）",
+    )
+    .option("--authorize", "同 --browser（浏览器授权登录）")
+    .option("-f, --force", "跳过有效性检查，强制重新进行浏览器授权登录")
+    .action(
+      async (options: {
+        token?: string;
+        browser?: boolean;
+        authorize?: boolean;
+        force?: boolean;
+      }) => {
+        const browserMode = Boolean(options.browser || options.authorize);
+        if (options.token && browserMode) {
+          errorExit("--token 与 --browser/--authorize 不能同时使用");
+        }
+        if (browserMode) {
+          await browserLogin(Boolean(options.force));
+          return;
+        }
+        const token = options.token ?? (await promptHidden("Token: "));
+        config.accessToken = token;
+        success("JWT Access Token 已设置，认证模式切换为 JWT 登录");
+        console.print(
+          "  [dim]同一协议终端账号仅使用一种登录方式，已清除其他登录凭证[/]",
+        );
+      },
+    );
+
+  authGroup
+    .command("browser")
+    .alias("authorize")
+    .description(
+      "浏览器授权登录（推荐，通过协议终端授权获取游戏数据凭证）",
+    )
+    .option("-f, --force", "跳过有效性检查，强制重新授权")
+    .action(async (options: { force?: boolean }) => {
+      await browserLogin(Boolean(options.force));
     });
 
   authGroup
@@ -87,19 +124,7 @@ export function createAuthCommand(): Command {
     .action(async (options: { token?: string }) => {
       const token = options.token ?? (await promptHidden("Anonymous Token: "));
       config.anonymousToken = token;
-      config.authMode = "anonymous";
       success("Anonymous Token 已设置，认证模式切换为匿名访问");
-    });
-
-  authGroup
-    .command("login")
-    .description("设置 JWT 登录凭证")
-    .option("-t, --token <token>", "JWT Access Token")
-    .action(async (options: { token?: string }) => {
-      const token = options.token ?? (await promptHidden("Token: "));
-      config.accessToken = token;
-      config.authMode = "jwt";
-      success("JWT Access Token 已设置，认证模式切换为 JWT 登录");
     });
 
   authGroup
@@ -109,82 +134,45 @@ export function createAuthCommand(): Command {
     .action(async (options: { key?: string }) => {
       const key = options.key ?? (await promptHidden("API Key: "));
       config.apiKey = key;
-      config.authMode = "apikey";
       success("API Key 已设置，认证模式切换为 API Key");
     });
 
   authGroup
     .command("framework")
-    .description("设置游戏数据凭证 (Framework Token)")
+    .description(
+      "设置游戏数据凭证 (Framework Token；推荐使用 auth browser / auth login --browser)",
+    )
     .option("-t, --token <token>", "Framework Token (森空岛)")
-    .option("--qr", "森空岛 App 扫码登录获取")
-    .option("--authorize", "协议终端网页授权获取（推荐，与网页版共用凭证）")
-    .option("-f, --force", "跳过有效性检查，强制重新登录/授权")
+    .option("--authorize", "浏览器授权登录获取（推荐，与网页版共用凭证）")
+    .option("-f, --force", "跳过有效性检查，强制重新授权")
     .action(
       async (options: {
         token?: string;
-        qr?: boolean;
         authorize?: boolean;
         force?: boolean;
       }) => {
-        const qrMode = Boolean(options.qr);
         const authorizeMode = Boolean(options.authorize);
         const force = Boolean(options.force);
         let token = options.token ?? "";
 
-        if (qrMode && authorizeMode) {
-          errorExit("--qr 与 --authorize 不能同时使用");
+        if (authorizeMode && token) {
+          errorExit("--token 与 --authorize 不能同时使用");
         }
-        if (authorizeMode || qrMode) {
-          if (!force && (await confirmRedundantLogin())) {
-            return;
-          }
-          if (authorizeMode) {
-            // 网页授权优先，凭证不可用时自动改用森空岛扫码兜底
-            token = await obtainValidToken();
-          } else {
-            token = await frameworkViaQr();
-          }
+        if (authorizeMode) {
+          await browserLogin(force);
+          return;
         }
         if (!token) {
           token = await promptHidden("Framework Token (森空岛): ");
         }
         config.frameworkToken = token;
         success("Framework Token 已设置");
-        if (authorizeMode) {
-          console.print(
-            "  [dim]已与 网页版控制台 共用同一账号凭证，互不影响[/]",
-          );
-        }
         const suffix = token.length > 18 ? token.slice(-6) : "";
         console.print(
           `  [dim]Token:[/] ${token.slice(0, 12)}...${suffix}`,
         );
       },
     );
-
-  authGroup
-    .command("switch")
-    .description("切换认证模式")
-    .addArgument(
-      new Argument("<mode>", "认证模式").choices([
-        "anonymous",
-        "jwt",
-        "apikey",
-      ]),
-    )
-    .action((mode: string) => {
-      if (!isAuthMode(mode)) {
-        errorExit(`无效的认证模式: ${mode}`);
-      }
-      config.authMode = mode;
-      const modeNames: Record<string, string> = {
-        anonymous: "匿名访问",
-        jwt: "JWT 登录",
-        apikey: "API Key",
-      };
-      success(`已切换为 ${modeNames[mode] ?? mode} 模式`);
-    });
 
   authGroup
     .command("clear")
@@ -199,6 +187,34 @@ export function createAuthCommand(): Command {
     });
 
   return authGroup;
+}
+
+async function browserLogin(force: boolean): Promise<void> {
+  /** 浏览器授权登录：统一获取当前协议终端账号的游戏数据凭证. */
+  if (!(config.apiKey || config.accessToken)) {
+    errorExit(
+      "浏览器授权登录需要先设置协议终端账号凭证（API Key 或 JWT）: endfield-cli auth apikey / endfield-cli auth login",
+    );
+  }
+  if (!force && config.frameworkToken) {
+    const state = await frameworkTokenState();
+    if (state === "valid") {
+      info("当前协议终端账号已完成浏览器授权登录，Framework Token 仍然有效");
+      console.print("    [dim]如需重新授权请加 --force[/]");
+      return;
+    }
+    if (state === "invalid") {
+      console.print(
+        "[dim]已保存的 Framework Token 已过期或失效，将重新进行浏览器授权登录[/]",
+      );
+    }
+  }
+  const token = await frameworkViaAuthorize();
+  config.frameworkToken = token;
+  success("浏览器授权登录成功，Framework Token 已设置");
+  console.print("  [dim]已与网页版控制台共用同一账号凭证，互不影响[/]");
+  const suffix = token.length > 18 ? token.slice(-6) : "";
+  console.print(`  [dim]Token:[/] ${token.slice(0, 12)}...${suffix}`);
 }
 
 async function frameworkTokenState(token?: string): Promise<string> {
@@ -237,36 +253,6 @@ async function frameworkTokenState(token?: string): Promise<string> {
   return "unknown";
 }
 
-async function confirmRedundantLogin(): Promise<boolean> {
-  /** 已保存的 Framework Token 仍有效时，提示重复扫码登录的影响.
-   *
-   * 返回 true 表示用户选择取消（保留现有凭证）。
-   */
-  if (!config.frameworkToken) {
-    return false;
-  }
-  const state = await frameworkTokenState();
-  if (state === "valid") {
-    console.print("[yellow]⚠[/] 当前已保存的 Framework Token 仍然有效");
-    console.print(
-      "    [dim]同一个森空岛账号在同一时间仅保留一份有效凭证，重新扫码登录[/]",
-    );
-    console.print(
-      "    [dim]会使 网页版控制台 等其他设备上该账号的凭证失效[/]",
-    );
-    const confirmed = await promptConfirm("仍然继续重新扫码登录？", false);
-    if (!confirmed) {
-      info("已取消，继续使用现有 Framework Token");
-      return true;
-    }
-  } else if (state === "invalid") {
-    console.print(
-      "[dim]已保存的 Framework Token 已过期或失效，将重新获取凭证[/]",
-    );
-  }
-  return false;
-}
-
 function authorizeDeadline(expiresAt: string | null): number {
   /** 授权请求有效时长（秒），取 expires_at 与上限的较小值. */
   if (expiresAt) {
@@ -282,34 +268,33 @@ function authorizeDeadline(expiresAt: string | null): number {
 }
 
 async function obtainValidToken(): Promise<string> {
-  /** 获取可用的 Framework Token：协议终端网页授权优先，森空岛扫码兜底. */
+  /** 通过浏览器授权登录获取可用的 Framework Token（同一协议终端账号统一登录方式）. */
   let token: string;
   try {
     token = await frameworkViaAuthorize();
   } catch (error) {
     if (error instanceof CliExit) {
       console.print(
-        "[yellow]⚠[/] 网页授权未完成，可用森空岛扫码兜底: endfield auth framework --qr",
+        "[yellow]⚠[/] 浏览器授权登录未完成，可手动重试: endfield-cli auth login --browser",
       );
     }
     throw error;
   }
   if ((await frameworkTokenState(token)) !== "valid") {
     console.print(
-      "[yellow]⚠[/] 网页授权返回的凭证不可用（森空岛游戏会话可能已过期）",
+      "[yellow]⚠[/] 浏览器授权返回的凭证不可用（森空岛游戏会话可能已过期或未绑定角色）",
     );
-    console.print(
-      "[yellow]⚠[/] 正在改用 森空岛扫码登录 兜底获取凭证...",
+    errorExit(
+      "请确认网页版控制台已绑定有效的森空岛角色后重试 endfield-cli auth login --browser",
     );
-    token = await frameworkViaQr();
   }
   return token;
 }
 
 export async function ensureFrameworkToken(): Promise<void> {
-  /** 确保存在有效的 Framework Token，缺失/过期时自动获取. */
+  /** 确保存在有效的 Framework Token，缺失/过期时自动通过浏览器授权登录获取. */
   if (!config.frameworkToken) {
-    console.print("[yellow]⚠[/] Framework Token 未配置");
+    console.print("[yellow]⚠[/] Framework Token 未配置，需要浏览器授权登录");
     await acquireFrameworkToken();
     return;
   }
@@ -318,41 +303,42 @@ export async function ensureFrameworkToken(): Promise<void> {
     return;
   }
   console.print(
-    "[yellow]⚠[/] Framework Token 已过期或失效，正在重新获取...",
+    "[yellow]⚠[/] Framework Token 已过期或失效，正在重新进行浏览器授权登录...",
   );
   await acquireFrameworkToken();
 }
 
 async function acquireFrameworkToken(): Promise<void> {
-  /** 尝试获取可用的 Framework Token；不可用时给出森空岛扫码兜底指引. */
+  /** 通过当前协议终端账号进行浏览器授权登录；缺失接口凭证时给出明确指引. */
   if (config.apiKey || config.accessToken) {
     console.print(
-      "    [dim]将通过协议终端网页授权获取（复用网页版凭证，无需森空岛扫码）[/]",
+      "    [dim]将通过浏览器授权登录获取（复用当前协议终端账号凭证，无需森空岛扫码）[/]",
     );
     const token = await obtainValidToken();
     config.frameworkToken = token;
-    success("已获取 Framework Token");
+    success("浏览器授权登录成功，已获取 Framework Token");
     return;
   }
-  console.print("[yellow]⚠[/] 需要 API Key 或 JWT 登录后才能自动授权");
   console.print(
-    "    [dim]方式一（推荐）: endfield auth apikey 后重试本命令，将自动使用网页授权[/]",
+    "[yellow]⚠[/] 浏览器授权登录需要协议终端账号凭证（API Key 或 JWT）",
   );
+  console.print("    [dim]方式一: endfield-cli auth apikey（配置 API Key）[/]");
+  console.print("    [dim]方式二: endfield-cli auth login（登录 JWT）[/]");
   console.print(
-    "    [dim]方式二（森空岛兜底）: endfield auth framework --qr 扫码登录[/]",
+    "    [dim]完成后重试本命令会自动进行浏览器授权登录；也可手动执行 endfield-cli auth login --browser[/]",
   );
   throw new CliExit(1);
 }
 
 async function frameworkViaAuthorize(): Promise<string> {
-  /** 协议终端网页授权流程，直接通过 API 获取 framework_token. */
+  /** 浏览器授权登录流程，直接通过 API 获取 framework_token. */
   if (!(config.apiKey || config.accessToken)) {
     errorExit(
-      "网页授权需要先配置 API Key 或 JWT 登录: endfield auth apikey / endfield auth login",
+      "浏览器授权登录需要先设置协议终端账号凭证（API Key 或 JWT）: endfield-cli auth apikey / endfield-cli auth login",
     );
   }
 
-  console.print("[bold cyan]协议终端网页授权[/]");
+  console.print("[bold cyan]浏览器授权登录[/]");
   console.print("  1. 正在创建授权请求...");
   const resp = await client.post("/api/v1/authorization/requests", {
     json: {
@@ -376,11 +362,11 @@ async function frameworkViaAuthorize(): Promise<string> {
     ? authUrl
     : `${WEB_CONSOLE_URL}${authUrl}`;
   console.print(
-    "  2. 请在浏览器中完成授权确认（需登录网页版控制台）",
+    "  2. 请在浏览器中登录协议终端账号并确认授权",
   );
   console.print(`     授权地址: [cyan]${fullUrl}[/]`);
   console.print(
-    "     [dim]网页版确认后将直接复用其账号凭证，无需再次森空岛扫码[/]",
+    "     [dim]授权确认后将复用该协议终端账号的现有凭证，无需再次森空岛扫码[/]",
   );
   openBrowser(fullUrl);
 
@@ -435,7 +421,7 @@ async function frameworkViaAuthorize(): Promise<string> {
         `[yellow]⚠[/] 授权已通过 (状态: ${status})，但未能获取到 framework_token`,
       );
       errorExit(
-        "授权请求已被使用但凭证获取失败，请重新执行 endfield auth framework --authorize",
+        "授权请求已被使用但凭证获取失败，请重新执行 endfield-cli auth login --browser",
       );
     } else if (
       status === "rejected" ||
@@ -444,182 +430,14 @@ async function frameworkViaAuthorize(): Promise<string> {
       status === "cancelled"
     ) {
       console.print(`[yellow]⚠[/] 授权未完成 (状态: ${status})`);
-      errorExit("授权已拒绝或过期，请重试 endfield auth framework --authorize");
+      errorExit(
+        "授权已拒绝或过期，请重试 endfield-cli auth login --browser",
+      );
     }
   }
 
   console.print("[yellow]⚠[/] 等待授权超时");
   errorExit(
-    "未在有效期内确认授权，请重试 endfield auth framework --authorize",
+    "未在有效期内确认授权，请重试 endfield-cli auth login --browser",
   );
-}
-
-async function frameworkViaQr(): Promise<string> {
-  /** 森空岛扫码登录流程，返回最终的 framework_token. */
-  console.print("[bold cyan]森空岛扫码登录[/]");
-  console.print("  1. 正在获取二维码...");
-  const resp = await client.get("/login/endfield/qr");
-  if (resp["code"] !== 0) {
-    errorExit(`获取二维码失败: ${asString(resp["message"], "未知错误")}`);
-  }
-  const data = asRecord(resp["data"]);
-  const ft = asString(data["framework_token"], "");
-  const scanId = data["scan_id"];
-  const qrUri = asString(data["qrcode"], "");
-  const expireMs = asNumber(data["expire"], 0);
-  if (!ft || !qrUri) {
-    errorExit("二维码响应缺少必要字段");
-  }
-
-  // 保存二维码图片（供 AI 助手在对话中展示、或本地查看）
-  const imgPath = path.join(os.tmpdir(), "endfield_qr.png");
-  try {
-    const parts = qrUri.split(",");
-    const b64 = parts[1];
-    if (b64 === undefined) {
-      throw new Error("缺少 base64 数据");
-    }
-    fs.writeFileSync(imgPath, Buffer.from(b64, "base64"));
-  } catch (error) {
-    errorExit(`二维码图片解析失败: ${errorMessage(error)}`);
-  }
-
-  console.print(
-    "  2. 二维码如下，请打开 森空岛 App → 扫一扫 完成登录",
-  );
-  // 优先在终端中渲染二维码；失败时回退为打开图片查看
-  try {
-    const moduleGrid = toGrid(decodeQrPng(fs.readFileSync(imgPath)));
-    try {
-      for (const line of renderQr(moduleGrid)) {
-        console.print(`     ${line}`);
-      }
-    } catch {
-      // 终端不支持 Unicode 半块字符时的 ASCII 兜底
-      for (const line of renderQr(moduleGrid, true)) {
-        console.print(`     ${line}`);
-      }
-    }
-  } catch (error) {
-    console.print(
-      `[yellow]⚠[/] 终端渲染二维码失败: ${errorMessage(error)}`,
-    );
-    console.print("     已自动打开二维码图片，请用 森空岛 App 扫码");
-    openBrowser(pathToFileURL(imgPath).href);
-  }
-  console.print(`     [dim]二维码图片已保存: ${imgPath}[/]`);
-  console.print("     [dim]如需在对话中展示，可把该图片发送给 AI 助手[/]");
-
-  // 轮询扫码状态
-  const remaining = Math.max((expireMs - Date.now()) / 1000, 30);
-  const deadline = Date.now() / 1000 + remaining;
-  let status = "";
-  let sdata: JsonRecord = {};
-  while (Date.now() / 1000 < deadline) {
-    await sleep(2000);
-    try {
-      const sresp = await client.get("/login/endfield/qr/status", {
-        params: { framework_token: ft },
-      });
-      sdata = asRecord(sresp["data"]);
-    } catch {
-      continue;
-    }
-    status = asString(sdata["status"], "");
-    const msg = asString(sdata["msg"], "");
-    if (status === "done") {
-      break;
-    } else if (status === "expired" || status === "failed") {
-      break;
-    } else if (status === "scanned") {
-      console.print("  [green]✓[/] 已扫描，请在手机上确认登录");
-    } else if (status === "authed") {
-      if (msg) {
-        console.print(`  [dim]${msg}[/]`);
-      }
-    } else if (status === "pending" || status === "") {
-      if (msg) {
-        console.print(`  [dim]状态: ${msg}[/]`);
-      }
-    }
-  }
-
-  if (status !== "done") {
-    console.print(
-      `[yellow]⚠[/] 登录未完成 (状态: ${status || "pending"})`,
-    );
-    errorExit("二维码已过期或未确认，请重试 endfield auth framework --qr");
-  }
-
-  // 确认登录，获取正式 token
-  console.print("  3. 正在确认登录...");
-  // 与网页版一致：优先使用 status 返回的 framework_token（服务端可能在 done 时轮换令牌）
-  const confirmFt = asString(sdata["framework_token"], "") || ft;
-  const cresp = await client.post("/login/endfield/qr/confirm", {
-    json: { framework_token: confirmFt, scan_id: scanId },
-  });
-  if (cresp["code"] !== 0) {
-    errorExit(`确认登录失败: ${asString(cresp["message"], "未知错误")}`);
-  }
-  const cdata = asRecord(cresp["data"]);
-  const finalToken = asString(cdata["framework_token"], "") || confirmFt;
-  console.print("  [green]✓[/] 登录成功");
-  console.print(
-    "  [yellow]⚠[/] 该森空岛账号在 网页版控制台 等其他设备上的旧凭证已失效",
-  );
-  console.print(
-    "     [dim]网页版刷新页面（或重新登录）后即可同步最新凭证[/]",
-  );
-
-  // 自动绑定到当前 API Key（幂等操作：重复绑定返回“绑定更新成功”)
-  // 绑定记录同步最新 framework_token 后，网页版控制台刷新页面即可复用同一凭证
-  const roles = asRecords(cdata["available_roles"]);
-  const firstRole = roles[0];
-  if (config.apiKey && firstRole) {
-    const sklandUid = asString(firstRole["skland_uid"], "");
-    if (sklandUid) {
-      let bresp: JsonRecord;
-      try {
-        bresp = await client.post("/api/v1/bindings", {
-          json: {
-            framework_token: finalToken,
-            user_identifier: `skland_${sklandUid}`,
-          },
-        });
-      } catch (error) {
-        if (error instanceof HttpStatusError) {
-          bresp = { code: error.response.status, message: "绑定请求失败" };
-        } else {
-          throw error;
-        }
-      }
-      if (bresp["code"] === 0) {
-        const bdata = asRecord(bresp["data"]);
-        const nick =
-          asString(bdata["nickname"], "") ||
-          asString(firstRole["nickname"], "") ||
-          sklandUid;
-        console.print(
-          `  [green]✓[/] 已绑定账号: ${nick} [dim](网页版刷新后同步最新凭证)[/]`,
-        );
-      } else {
-        console.print(
-          `[yellow]⚠[/] 自动绑定失败: ${asString(bresp["message"], "未知错误")}`,
-        );
-        console.print(
-          "[dim]   不影响 Token 保存；可稍后重试本命令或手动绑定[/]",
-        );
-      }
-    }
-  } else if (firstRole) {
-    console.print(
-      "[dim]   未配置 API Key，跳过自动绑定（仅保存 Token）[/]",
-    );
-  }
-  try {
-    fs.unlinkSync(imgPath);
-  } catch {
-    // 文件可能已被删除
-  }
-  return finalToken;
 }
