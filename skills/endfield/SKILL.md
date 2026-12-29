@@ -5,6 +5,10 @@ description: "终末地协议终端 CLI 和 API 技能。用于查询终末地�
 
 # 终末地协议终端 (Endfield API) Skill
 
+> [!CAUTION]
+> **免责声明 / Disclaimer**
+> 本项目为爱好者自行开发并维护的项目，与鹰角网络（Hypergryph）及其子公司 Gryphline 没有任何关联，也未获得其赞助、认可或授权。项目涉及的名称、商标及游戏相关内容的知识产权归其各自权利人所有。
+
 ## 概述
 
 Endfield API 是终末地协议终端的开放接口平台，为开发者和第三方客户端提供完整的终末地游戏数据服务。该 skill 为 pi coding agent 提供使用 `endfield-cli` 工具的能力。
